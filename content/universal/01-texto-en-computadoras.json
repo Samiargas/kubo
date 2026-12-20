@@ -1,0 +1,259 @@
+{
+  "id": "universal-01-text-encoding",
+  "slug": "texto-en-computadoras-ascii-unicode-utf8",
+  "order": 1,
+  "defaultLocale": "es",
+  "difficulty": "beginner",
+  "estimatedMinutes": 15,
+  "conceptKey": "text_encoding",
+  "interactiveWidget": "utf8_inspector",
+  "widgetConfig": {
+    "defaultSample": ",Ñ😀",
+    "featuredCharacters": [
+      {
+        "char": ",",
+        "inAscii7Bit": true,
+        "decimal": 44,
+        "codePoint": "U+002C",
+        "utf8Hex": ["2C"],
+        "byteLength": 1
+      },
+      {
+        "char": "Ñ",
+        "inAscii7Bit": false,
+        "decimal": 209,
+        "codePoint": "U+00D1",
+        "utf8Hex": ["C3", "91"],
+        "byteLength": 2
+      },
+      {
+        "char": "😀",
+        "inAscii7Bit": false,
+        "decimal": 128512,
+        "codePoint": "U+1F600",
+        "utf8Hex": ["F0", "9F", "98", "80"],
+        "byteLength": 4
+      }
+    ],
+    "combinedSequenceExamples": [
+      {
+        "kind": "zwj",
+        "symbol": "👩‍💻",
+        "codePoints": ["U+1F469", "U+200D", "U+1F4BB"]
+      },
+      {
+        "kind": "skin_tone",
+        "symbol": "👍🏽",
+        "codePoints": ["U+1F44D", "U+1F3FD"]
+      },
+      {
+        "kind": "flag",
+        "symbol": "🇲🇽",
+        "codePoints": ["U+1F1F2", "U+1F1FD"]
+      }
+    ]
+  },
+  "title": {
+    "es": "Texto en computadoras: ASCII, Unicode y UTF-8",
+    "en": "Text in Computers: ASCII, Unicode, and UTF-8"
+  },
+  "summary": {
+    "es": "Comprende cómo las computadoras convierten letras, signos y emojis en números y bytes mediante ASCII, Unicode y UTF-8.",
+    "en": "Understand how computers represent letters, punctuation, and emojis as numbers and bytes using ASCII, Unicode, and UTF-8."
+  },
+  "explanation": {
+    "es": "Una computadora solo guarda números hechos de ceros y unos (bytes). Para almacenar texto, necesita un acuerdo que asigne un número a cada símbolo y una regla para escribir ese número en bytes.\n\n### 1. ASCII estándar de 7 bits\nASCII fue uno de los primeros acuerdos: define 128 símbolos numerados del `0` al `127`. Incluye letras del alfabeto inglés (`A-Z`, `a-z`), dígitos (`0-9`) y signos básicos de puntuación.\n- Por ejemplo, la coma `,` **pertenece a ASCII estándar de 7 bits**: su número decimal es `44`, su código Unicode es `U+002C` y en UTF-8 ocupa **1 byte** (`2C`).\n\n### 2. Unicode: un catálogo universal de números\nASCII no tenía espacio para tildes, la letra `Ñ`, otros alfabetos ni emojis. **Unicode** resuelve esto asignando un número único, llamado **punto de código**, a más de cien mil símbolos de todos los idiomas.\n- Por ejemplo, `Ñ` **está fuera de ASCII de 7 bits** porque su valor decimal es `209` (mayor que `127`). Su punto de código es `U+00D1`.\n\n### 3. UTF-8: cómo guardar cada punto de código en bytes\n**UTF-8** es la forma más usada en la web para guardar puntos de código en memoria o archivos. Usa entre 1 y 4 bytes según el tamaño del número, manteniendo total compatibilidad con ASCII:\n- `,` -> ASCII de 7 bits -> decimal `44` -> `U+002C` -> UTF-8 `2C` (**1 byte**).\n- `Ñ` -> fuera de ASCII de 7 bits -> `U+00D1` -> UTF-8 `C3 91` (**2 bytes**).\n- `😀` -> **un único punto de código** (`U+1F600`) -> UTF-8 `F0 9F 98 80` (**4 bytes**).\n\n### 4. ¿Cuándo un símbolo visible usa varios puntos de código?\nEl emoji `😀` es un solo punto de código (`U+1F600`). Sin embargo, otros símbolos visibles sí se construyen con **secuencias combinadas** de varios puntos de código:\n- **Unión con ZWJ (`U+200D`, conector de ancho cero):** une dos o más emojis en una sola imagen, como `👩‍💻` (`U+1F469` + `U+200D` + `U+1F4BB`).\n- **Modificadores de tono de piel:** combinan un emoji base con un modificador, como `👍🏽` (`U+1F44D` + `U+1F3FD`).\n- **Banderas:** combinan dos letras indicadoras de región, como `🇲🇽` (`U+1F1F2` + `U+1F1FD`).",
+    "en": "A computer only stores numbers made of zeros and ones (bytes). To store text, it needs an agreement that assigns a number to each symbol and a rule for writing that number as bytes.\n\n### 1. Standard 7-bit ASCII\nASCII was one of the earliest agreements: it defines 128 symbols numbered from `0` to `127`. It covers English letters (`A-Z`, `a-z`), digits (`0-9`), and basic punctuation.\n- For example, the comma `,` **belongs to standard 7-bit ASCII**: its decimal value is `44`, its Unicode code point is `U+002C`, and in UTF-8 it takes **1 byte** (`2C`).\n\n### 2. Unicode: a universal number catalog\nASCII had no room for accented letters, `Ñ`, other scripts, or emojis. **Unicode** solves this by giving a unique number, called a **code point**, to symbols from every writing system.\n- For example, `Ñ` **is outside 7-bit ASCII** because its decimal value is `209` (greater than `127`). Its code point is `U+00D1`.\n\n### 3. UTF-8: storing code points as bytes\n**UTF-8** is the most common encoding on the web. It uses 1 to 4 bytes depending on the code point while staying fully compatible with ASCII:\n- `,` -> 7-bit ASCII -> decimal `44` -> `U+002C` -> UTF-8 `2C` (**1 byte**).\n- `Ñ` -> outside 7-bit ASCII -> `U+00D1` -> UTF-8 `C3 91` (**2 bytes**).\n- `😀` -> **a single code point** (`U+1F600`) -> UTF-8 `F0 9F 98 80` (**4 bytes**).\n\n### 4. When does one visible symbol use multiple code points?\nThe emoji `😀` is a single code point (`U+1F600`). Other visible symbols are built from **combined sequences** of multiple code points:\n- **ZWJ sequences (`U+200D`, Zero Width Joiner):** join multiple emojis into one, such as `👩‍💻` (`U+1F469` + `U+200D` + `U+1F4BB`).\n- **Skin tone modifiers:** combine a base emoji with a modifier, such as `👍🏽` (`U+1F44D` + `U+1F3FD`).\n- **Flags:** pair two regional indicator symbols, such as `🇲🇽` (`U+1F1F2` + `U+1F1FD`)."
+  },
+  "instructions": {
+    "es": "Recibirás por entrada estándar un único carácter (un punto de código Unicode), por ejemplo `,`, `Ñ` o `😀`.\n\nImprime una sola línea con exactamente este formato:\n`<CARACTER> | <ASCII o NO_ASCII> | U+<HEX> | <BYTES_UTF8> | <N>B`\n\nReglas:\n1. Clasifica como `ASCII` si el punto de código es menor o igual a `127` (`0x7F`); en caso contrario, `NO_ASCII`.\n2. Muestra el punto de código en hexadecimal en mayúsculas con al menos 4 dígitos (por ejemplo `U+002C`, `U+00D1`, `U+1F600`).\n3. Muestra los bytes UTF-8 en hexadecimal en mayúsculas de 2 dígitos separados por un espacio (por ejemplo `2C`, `C3 91`, `F0 9F 98 80`).\n4. Al final, indica cuántos bytes ocupa en UTF-8 seguido de `B` (por ejemplo `1B`, `2B`, `4B`).",
+    "en": "You will receive a single character (one Unicode code point) from standard input, such as `,`, `Ñ`, or `😀`.\n\nPrint a single line using this exact format:\n`<CHAR> | <ASCII or NO_ASCII> | U+<HEX> | <UTF8_BYTES> | <N>B`\n\nRules:\n1. Classify as `ASCII` if the code point is less than or equal to `127` (`0x7F`); otherwise `NO_ASCII`.\n2. Format the code point in uppercase hexadecimal with at least 4 digits (for example `U+002C`, `U+00D1`, `U+1F600`).\n3. Format the UTF-8 bytes as 2-digit uppercase hexadecimal values separated by a single space (for example `2C`, `C3 91`, `F0 9F 98 80`).\n4. End with the UTF-8 byte count followed by `B` (for example `1B`, `2B`, `4B`)."
+  },
+  "hints": [
+    {
+      "level": 1,
+      "text": {
+        "es": "Primero obtén el punto de código numérico completo del carácter para saber si es menor o igual a 127 (ASCII de 7 bits).",
+        "en": "First extract the full numeric code point of the character so you can check whether it is less than or equal to 127 (7-bit ASCII)."
+      }
+    },
+    {
+      "level": 2,
+      "text": {
+        "es": "Para emojis como 😀, no uses funciones que leen solo la mitad del carácter ni cuentes la longitud de texto en lugar de los bytes UTF-8: codifica el texto a bytes UTF-8 y formatea cada byte con dos dígitos hexadecimales en mayúsculas.",
+        "en": "For emojis like 😀, avoid functions that only read half of the character and do not count string length instead of UTF-8 bytes: encode the text to UTF-8 bytes and format each byte as two uppercase hex digits."
+      }
+    },
+    {
+      "level": 3,
+      "text": {
+        "es": "Construye las 5 partes por separado: el carácter original, la etiqueta `ASCII`/`NO_ASCII`, `U+` + código hexadecimal rellenado con ceros a 4 dígitos, los bytes UTF-8 unidos con espacio y `<cantidad>B`. Luego únelas con ` | `.",
+        "en": "Build the 5 parts separately: the original character, the `ASCII`/`NO_ASCII` label, `U+` + hex code padded to 4 digits, the UTF-8 bytes joined by spaces, and `<count>B`. Then join them with ` | `."
+      }
+    }
+  ],
+  "tags": ["ascii", "unicode", "utf-8", "bytes", "texto", "codificacion"],
+  "testCases": [
+    {
+      "id": "tc-comma-ascii",
+      "name": {
+        "es": "Coma (ASCII estándar de 7 bits, 1 byte)",
+        "en": "Comma (standard 7-bit ASCII, 1 byte)"
+      },
+      "input": ",",
+      "expectedOutput": ", | ASCII | U+002C | 2C | 1B",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "La coma (,) tiene valor decimal 44 (0x2C), pertenece a ASCII de 7 bits y ocupa 1 byte en UTF-8.",
+        "en": "The comma (,) has decimal value 44 (0x2C), belongs to 7-bit ASCII, and uses 1 byte in UTF-8."
+      }
+    },
+    {
+      "id": "tc-enie-2bytes",
+      "name": {
+        "es": "Letra Ñ (fuera de ASCII de 7 bits, 2 bytes)",
+        "en": "Letter Ñ (outside 7-bit ASCII, 2 bytes)"
+      },
+      "input": "Ñ",
+      "expectedOutput": "Ñ | NO_ASCII | U+00D1 | C3 91 | 2B",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "Ñ tiene punto de código U+00D1 (209 > 127), así que es NO_ASCII y en UTF-8 ocupa 2 bytes: C3 91.",
+        "en": "Ñ has code point U+00D1 (209 > 127), so it is NO_ASCII and uses 2 bytes in UTF-8: C3 91."
+      }
+    },
+    {
+      "id": "tc-emoji-4bytes",
+      "name": {
+        "es": "Emoji 😀 (un único punto de código, 4 bytes)",
+        "en": "Emoji 😀 (single code point, 4 bytes)"
+      },
+      "input": "😀",
+      "expectedOutput": "😀 | NO_ASCII | U+1F600 | F0 9F 98 80 | 4B",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "😀 es un único punto de código (U+1F600) que en UTF-8 usa 4 bytes: F0 9F 98 80.",
+        "en": "😀 is a single code point (U+1F600) encoded in 4 UTF-8 bytes: F0 9F 98 80."
+      }
+    },
+    {
+      "id": "tc-letter-a-ascii",
+      "name": {
+        "es": "Letra mayúscula A (ASCII de 7 bits)",
+        "en": "Uppercase letter A (7-bit ASCII)"
+      },
+      "input": "A",
+      "expectedOutput": "A | ASCII | U+0041 | 41 | 1B",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-euro-3bytes-hidden",
+      "name": {
+        "es": "Símbolo euro € (3 bytes en UTF-8)",
+        "en": "Euro sign € (3 bytes in UTF-8)"
+      },
+      "input": "€",
+      "expectedOutput": "€ | NO_ASCII | U+20AC | E2 82 AC | 3B",
+      "comparison": "trimmed",
+      "hidden": true,
+      "weight": 1
+    }
+  ],
+  "adapters": {
+    "javascript": {
+      "language": "javascript",
+      "packId": "pack-javascript",
+      "starter": "// Lee el carácter desde la entrada estándar\nconst ch = readInput().replace(/[\\r\\n]+$/, \"\");\n\n// 1. Obtén el punto de código completo (usa codePointAt)\n// 2. Determina si es ASCII (<= 127) o NO_ASCII\n// 3. Codifica a UTF-8 con TextEncoder y formatea cada byte en hexadecimal\n// 4. Imprime: <CARACTER> | <ASCII|NO_ASCII> | U+<HEX> | <BYTES_UTF8> | <N>B\n",
+      "referenceSolution": "const ch = readInput().replace(/[\\r\\n]+$/, \"\");\nconst cp = ch.codePointAt(0);\nconst category = cp <= 0x7f ? \"ASCII\" : \"NO_ASCII\";\nconst unicodeHex = \"U+\" + cp.toString(16).toUpperCase().padStart(4, \"0\");\nconst utf8Bytes = Array.from(new TextEncoder().encode(ch));\nconst hexBytes = utf8Bytes\n  .map((b) => b.toString(16).toUpperCase().padStart(2, \"0\"))\n  .join(\" \");\nconsole.log(`${ch} | ${category} | ${unicodeHex} | ${hexBytes} | ${utf8Bytes.length}B`);\n",
+      "errorHints": [
+        {
+          "id": "js-charcodeat-surrogate",
+          "pattern": "charCodeAt",
+          "target": "code",
+          "message": {
+            "es": "Usa `codePointAt(0)` en lugar de `charCodeAt(0)`. Con emojis como 😀, `charCodeAt(0)` solo lee la primera mitad UTF-16 (`D83D`) en vez del punto de código real (`U+1F600`).",
+            "en": "Use `codePointAt(0)` instead of `charCodeAt(0)`. For emojis like 😀, `charCodeAt(0)` only reads the first UTF-16 surrogate (`D83D`) instead of the full code point (`U+1F600`)."
+          }
+        },
+        {
+          "id": "js-string-length-bytes",
+          "pattern": "\\bch\\.length\\b",
+          "target": "code",
+          "message": {
+            "es": "`ch.length` cuenta unidades UTF-16 de JavaScript (para 😀 vale 2), no los bytes UTF-8 (que son 4). Usa `new TextEncoder().encode(ch).length`.",
+            "en": "`ch.length` counts JavaScript UTF-16 code units (which is 2 for 😀), not UTF-8 bytes (which is 4). Use `new TextEncoder().encode(ch).length`."
+          }
+        },
+        {
+          "id": "js-lowercase-hex",
+          "pattern": "U\\+[0-9a-f]*[a-f]",
+          "target": "stdout",
+          "message": {
+            "es": "Recuerda convertir el código Unicode y los bytes hexadecimales a mayúsculas usando `.toUpperCase()`.",
+            "en": "Remember to convert the Unicode code point and hexadecimal bytes to uppercase using `.toUpperCase()`."
+          }
+        }
+      ]
+    },
+    "python": {
+      "language": "python",
+      "packId": "pack-python",
+      "starter": "import sys\n\n# Lee el carácter desde la entrada estándar\nch = sys.stdin.read().rstrip(\"\\r\\n\")\n\n# 1. Obtén el punto de código con ord(ch)\n# 2. Clasifica como ASCII (<= 127) o NO_ASCII\n# 3. Convierte a bytes UTF-8 con ch.encode(\"utf-8\")\n# 4. Imprime: <CARACTER> | <ASCII|NO_ASCII> | U+<HEX> | <BYTES_UTF8> | <N>B\n",
+      "referenceSolution": "import sys\n\nch = sys.stdin.read().rstrip(\"\\r\\n\")\ncp = ord(ch)\ncategory = \"ASCII\" if cp <= 0x7F else \"NO_ASCII\"\nunicode_hex = f\"U+{cp:04X}\"\nutf8_bytes = ch.encode(\"utf-8\")\nhex_bytes = \" \".join(f\"{b:02X}\" for b in utf8_bytes)\nprint(f\"{ch} | {category} | {unicode_hex} | {hex_bytes} | {len(utf8_bytes)}B\")\n",
+      "errorHints": [
+        {
+          "id": "py-ord-length",
+          "pattern": "TypeError: ord\\(\\) expected a character",
+          "target": "stderr",
+          "message": {
+            "es": "`ord()` requiere exactamente un carácter. Asegúrate de limpiar los saltos de línea finales con `.rstrip(\"\\r\\n\")`.",
+            "en": "`ord()` expects a single character. Make sure to strip trailing newlines with `.rstrip(\"\\r\\n\")`."
+          }
+        },
+        {
+          "id": "py-len-str-instead-bytes",
+          "pattern": "len\\(ch\\)",
+          "target": "code",
+          "message": {
+            "es": "`len(ch)` devuelve 1 (cantidad de caracteres), no la cantidad de bytes UTF-8. Usa `len(ch.encode(\"utf-8\"))`.",
+            "en": "`len(ch)` returns 1 (character count), not the UTF-8 byte count. Use `len(ch.encode(\"utf-8\"))`."
+          }
+        }
+      ]
+    },
+    "rust": {
+      "language": "rust",
+      "packId": "pack-rust",
+      "starter": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let text = raw.trim_end_matches(|c| c == '\\r' || c == '\\n');\n\n    // 1. Obtén el primer char y su punto de código (ch as u32)\n    // 2. Clasifica como ASCII (<= 0x7F) o NO_ASCII\n    // 3. Inspecciona text.as_bytes() en hexadecimal\n    // 4. Imprime: <CARACTER> | <ASCII|NO_ASCII> | U+<HEX> | <BYTES_UTF8> | <N>B\n}\n",
+      "referenceSolution": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let text = raw.trim_end_matches(|c| c == '\\r' || c == '\\n');\n    let ch = text.chars().next().expect(\"un carácter\");\n    let cp = ch as u32;\n    let category = if cp <= 0x7F { \"ASCII\" } else { \"NO_ASCII\" };\n    let unicode_hex = format!(\"U+{:04X}\", cp);\n    let bytes = text.as_bytes();\n    let hex_bytes = bytes\n        .iter()\n        .map(|b| format!(\"{:02X}\", b))\n        .collect::<Vec<_>>()\n        .join(\" \");\n    println!(\"{} | {} | {} | {} | {}B\", ch, category, unicode_hex, hex_bytes, bytes.len());\n}\n",
+      "errorHints": [
+        {
+          "id": "rs-index-str",
+          "pattern": "cannot be indexed by `\\{integer\\}`",
+          "target": "stderr",
+          "message": {
+            "es": "En Rust no se puede indexar un `&str` con `text[0]` porque un carácter UTF-8 puede ocupar entre 1 y 4 bytes. Usa `text.chars().next()` para el carácter y `text.as_bytes()` para sus bytes.",
+            "en": "In Rust you cannot index a `&str` with `text[0]` because a UTF-8 character can take 1 to 4 bytes. Use `text.chars().next()` for the character and `text.as_bytes()` for its bytes."
+          }
+        },
+        {
+          "id": "rs-missing-uppercase-hex",
+          "pattern": "\\{:0[24]x\\}",
+          "target": "code",
+          "message": {
+            "es": "Usa `{:04X}` y `{:02X}` (con `X` mayúscula) para imprimir los valores hexadecimales en mayúsculas.",
+            "en": "Use `{:04X}` and `{:02X}` (uppercase `X`) to print uppercase hexadecimal values."
+          }
+        }
+      ]
+    }
+  }
+}

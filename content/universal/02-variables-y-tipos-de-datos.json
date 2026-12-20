@@ -1,0 +1,233 @@
+{
+  "id": "universal-02-variables-types",
+  "slug": "variables-y-tipos-de-datos",
+  "order": 2,
+  "defaultLocale": "es",
+  "difficulty": "beginner",
+  "estimatedMinutes": 15,
+  "conceptKey": "variables_and_types",
+  "interactiveWidget": "stepper_visualizer",
+  "widgetConfig": {
+    "title": {
+      "es": "Seguimiento de variables paso a paso",
+      "en": "Step-by-step variable trace"
+    },
+    "steps": [
+      {
+        "step": 1,
+        "label": { "es": "Leer texto de entrada", "en": "Read raw text input" },
+        "state": {
+          "producto": "\"Cuaderno\" (texto)",
+          "precioTexto": "\"12.5\" (texto)",
+          "cantidadTexto": "\"3\" (texto)",
+          "descuentoTexto": "\"true\" (texto)"
+        }
+      },
+      {
+        "step": 2,
+        "label": { "es": "Convertir al tipo correcto", "en": "Convert to proper types" },
+        "state": {
+          "precio": "12.5 (decimal)",
+          "cantidad": "3 (entero)",
+          "tieneDescuento": "true (booleano)"
+        }
+      },
+      {
+        "step": 3,
+        "label": { "es": "Calcular subtotal y total", "en": "Compute subtotal and total" },
+        "state": {
+          "subtotal": "37.5",
+          "descuento": "3.75",
+          "total": "33.75"
+        }
+      }
+    ]
+  },
+  "title": {
+    "es": "Variables y tipos de datos",
+    "en": "Variables and Data Types"
+  },
+  "summary": {
+    "es": "Aprende a guardar información con nombres claros, distinguir entre texto, números y valores lógicos, y convertir datos sin errores.",
+    "en": "Learn how to store information under clear names, distinguish between text, numbers, and boolean values, and convert data safely."
+  },
+  "explanation": {
+    "es": "Una **variable** es un espacio con nombre donde un programa guarda un dato para usarlo o actualizarlo más adelante. Elegir nombres descriptivos (`precio`, `cantidad`, `total`) hace que el código sea fácil de leer.\n\n### Los cuatro tipos básicos más comunes\n1. **Texto (cadena):** letras, palabras o frases, como `\"Cuaderno\"`.\n2. **Número entero:** números sin parte decimal, como `3` o `0`.\n3. **Número decimal:** números con punto decimal, como `12.50`.\n4. **Booleano:** solo puede tener dos valores posibles: verdadero (`true`) o falso (`false`).\n\n### ¿Por qué importa el tipo de dato?\nEl tipo decide qué operación realiza la computadora:\n- Con **números**, `5 + 3` suma y produce `8`.\n- Con **texto**, `\"5\" + \"3\"` une los caracteres y produce `\"53\"`.\n\n### Conversión explícita\nCuando un programa lee datos que escribe una persona o que vienen de un archivo, casi siempre llegan como **texto**. Antes de hacer cálculos matemáticos o decisiones lógicas, debemos convertir cada valor al tipo que corresponde.\n\nUn error frecuente es convertir el texto `\"false\"` directamente a booleano con una función genérica: en muchos lenguajes, cualquier texto no vacío cuenta como verdadero. Por eso conviene comparar explícitamente si el texto es igual a `\"true\"`.",
+    "en": "A **variable** is a named storage slot where a program keeps a value to use or update later. Choosing clear names (`price`, `quantity`, `total`) makes code easy to read.\n\n### The four most common basic types\n1. **Text (string):** letters, words, or phrases, such as `\"Notebook\"`.\n2. **Integer:** whole numbers without a fractional part, such as `3` or `0`.\n3. **Decimal number (float):** numbers with a decimal point, such as `12.50`.\n4. **Boolean:** can hold only two possible values: `true` or `false`.\n\n### Why data types matter\nA value's type determines what an operation does:\n- With **numbers**, `5 + 3` adds them and produces `8`.\n- With **text**, `\"5\" + \"3\"` joins the text and produces `\"53\"`.\n\n### Explicit type conversion\nWhen a program reads input from a user or a file, it usually arrives as **text**. Before doing math or logical checks, we should explicitly convert each value to the right type.\n\nA common mistake is passing the string `\"false\"` to a generic boolean cast: in many languages, any non-empty string evaluates to true. Comparing explicitly against `\"true\"` avoids that bug."
+  },
+  "instructions": {
+    "es": "Recibirás 4 líneas por entrada estándar:\n1. Nombre del producto (texto)\n2. Precio unitario (número decimal)\n3. Cantidad (número entero)\n4. Si aplica un descuento del 10% (`true` o `false`)\n\nConvierte cada valor a su tipo adecuado, calcula:\n- `subtotal = precioUnitario * cantidad`\n- `descuento = subtotal * 0.10` si aplica descuento, o `0` si no aplica\n- `total = subtotal - descuento`\n\nImprime una sola línea con exactamente este formato (los importes siempre con 2 decimales):\n`<producto>: <cantidad> x <precio> = <total> (descuento: <si|no>)`",
+    "en": "You will receive 4 lines from standard input:\n1. Product name (text)\n2. Unit price (decimal number)\n3. Quantity (integer)\n4. Whether a 10% discount applies (`true` or `false`)\n\nConvert each value to its proper type and compute:\n- `subtotal = unitPrice * quantity`\n- `discount = subtotal * 0.10` if the discount applies, or `0` otherwise\n- `total = subtotal - discount`\n\nPrint a single line using this exact format (currency amounts always with 2 decimal places):\n`<producto>: <cantidad> x <precio> = <total> (descuento: <si|no>)`"
+  },
+  "hints": [
+    {
+      "level": 1,
+      "text": {
+        "es": "Separa la entrada por saltos de línea y guarda cada una de las 4 líneas en una variable con nombre claro (`producto`, `precio`, `cantidad`, `tieneDescuento`).",
+        "en": "Split the input by newlines and store each of the 4 lines in a clearly named variable (`producto`, `precio`, `cantidad`, `tieneDescuento`)."
+      }
+    },
+    {
+      "level": 2,
+      "text": {
+        "es": "Convierte el precio a número decimal, la cantidad a entero y obtén el booleano comparando el texto limpio con `\"true\"` (no uses conversión booleana directa sobre el texto).",
+        "en": "Convert the price to a decimal number, the quantity to an integer, and compute the boolean by comparing the trimmed text against `\"true\"` (do not cast the string directly to boolean)."
+      }
+    },
+    {
+      "level": 3,
+      "text": {
+        "es": "Calcula `subtotal = precio * cantidad`, resta el 10% si `tieneDescuento` es verdadero y formatea `precio` y `total` con exactamente 2 decimales antes de imprimir la línea final.",
+        "en": "Compute `subtotal = precio * cantidad`, subtract 10% when `tieneDescuento` is true, and format both `precio` and `total` to exactly 2 decimal places before printing the final line."
+      }
+    }
+  ],
+  "tags": ["variables", "tipos-de-datos", "conversion", "numeros", "booleanos"],
+  "testCases": [
+    {
+      "id": "tc-receipt-with-discount",
+      "name": {
+        "es": "Compra con descuento del 10%",
+        "en": "Purchase with 10% discount"
+      },
+      "input": "Cuaderno\n12.5\n3\ntrue",
+      "expectedOutput": "Cuaderno: 3 x 12.50 = 33.75 (descuento: si)",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "12.5 * 3 = 37.50; menos el 10% (3.75) da 33.75.",
+        "en": "12.5 * 3 = 37.50; minus 10% (3.75) equals 33.75."
+      }
+    },
+    {
+      "id": "tc-receipt-no-discount",
+      "name": {
+        "es": "Compra sin descuento (texto \"false\")",
+        "en": "Purchase without discount (string \"false\")"
+      },
+      "input": "Lápiz\n2\n5\nfalse",
+      "expectedOutput": "Lápiz: 5 x 2.00 = 10.00 (descuento: no)",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "Revisa cómo conviertes el texto \"false\" a booleano: debe evaluarse como falso para no aplicar descuento.",
+        "en": "Check how you convert the string \"false\" to a boolean: it must evaluate to false so no discount is applied."
+      }
+    },
+    {
+      "id": "tc-receipt-single-item",
+      "name": {
+        "es": "Un solo artículo con dos decimales",
+        "en": "Single item with two decimals"
+      },
+      "input": "Mochila\n49.99\n1\nfalse",
+      "expectedOutput": "Mochila: 1 x 49.99 = 49.99 (descuento: no)",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-receipt-hidden-discount",
+      "name": {
+        "es": "Caso oculto con precio entero y descuento",
+        "en": "Hidden case with whole price and discount"
+      },
+      "input": "Libro\n25.0\n4\ntrue",
+      "expectedOutput": "Libro: 4 x 25.00 = 90.00 (descuento: si)",
+      "comparison": "trimmed",
+      "hidden": true,
+      "weight": 1
+    }
+  ],
+  "adapters": {
+    "javascript": {
+      "language": "javascript",
+      "packId": "pack-javascript",
+      "starter": "const lines = readInput().trim().split(/\\r?\\n/);\nconst producto = lines[0].trim();\n\n// 1. Convierte lines[1] a número decimal (Number o parseFloat)\n// 2. Convierte lines[2] a número entero (parseInt)\n// 3. Convierte lines[3] a booleano comparando con \"true\"\n// 4. Calcula subtotal, descuento y total\n// 5. Imprime con 2 decimales usando .toFixed(2)\n",
+      "referenceSolution": "const lines = readInput().trim().split(/\\r?\\n/);\nconst producto = lines[0].trim();\nconst precio = Number.parseFloat(lines[1].trim());\nconst cantidad = Number.parseInt(lines[2].trim(), 10);\nconst tieneDescuento = lines[3].trim() === \"true\";\n\nconst subtotal = precio * cantidad;\nconst descuento = tieneDescuento ? subtotal * 0.1 : 0;\nconst total = subtotal - descuento;\nconst etiquetaDescuento = tieneDescuento ? \"si\" : \"no\";\n\nconsole.log(\n  `${producto}: ${cantidad} x ${precio.toFixed(2)} = ${total.toFixed(2)} (descuento: ${etiquetaDescuento})`\n);\n",
+      "errorHints": [
+        {
+          "id": "js-boolean-string-trap",
+          "pattern": "Boolean\\(",
+          "target": "code",
+          "message": {
+            "es": "`Boolean(\"false\")` devuelve `true` porque es un texto no vacío. Compara explícitamente `lines[3].trim() === \"true\"`.",
+            "en": "`Boolean(\"false\")` returns `true` because it is a non-empty string. Explicitly compare `lines[3].trim() === \"true\"`."
+          }
+        },
+        {
+          "id": "js-nan-output",
+          "pattern": "\\bNaN\\b",
+          "target": "stdout",
+          "message": {
+            "es": "Apareció `NaN` (no es un número). Verifica que convertiste correctamente el precio y la cantidad desde texto antes de operar.",
+            "en": "`NaN` appeared in the output. Check that you converted price and quantity from strings before doing arithmetic."
+          }
+        },
+        {
+          "id": "js-tofixed-on-string",
+          "pattern": "toFixed is not a function",
+          "target": "stderr",
+          "message": {
+            "es": "`.toFixed(2)` solo funciona en números, no en texto. Convierte el valor con `Number.parseFloat(...)` antes de formatearlo.",
+            "en": "`.toFixed(2)` only works on numbers, not strings. Convert the value with `Number.parseFloat(...)` before formatting it."
+          }
+        }
+      ]
+    },
+    "python": {
+      "language": "python",
+      "packId": "pack-python",
+      "starter": "import sys\n\nlines = sys.stdin.read().strip().splitlines()\nproducto = lines[0].strip()\n\n# 1. Convierte lines[1] a float\n# 2. Convierte lines[2] a int\n# 3. Convierte lines[3] a bool comparando con \"true\"\n# 4. Calcula subtotal, descuento y total\n# 5. Imprime con formato de 2 decimales (:.2f)\n",
+      "referenceSolution": "import sys\n\nlines = sys.stdin.read().strip().splitlines()\nproducto = lines[0].strip()\nprecio = float(lines[1].strip())\ncantidad = int(lines[2].strip())\ntiene_descuento = lines[3].strip() == \"true\"\n\nsubtotal = precio * cantidad\ndescuento = subtotal * 0.1 if tiene_descuento else 0.0\ntotal = subtotal - descuento\netiqueta = \"si\" if tiene_descuento else \"no\"\n\nprint(f\"{producto}: {cantidad} x {precio:.2f} = {total:.2f} (descuento: {etiqueta})\")\n",
+      "errorHints": [
+        {
+          "id": "py-bool-string-trap",
+          "pattern": "bool\\(",
+          "target": "code",
+          "message": {
+            "es": "`bool(\"false\")` devuelve `True` en Python porque la cadena no está vacía. Usa `lines[3].strip() == \"true\"`.",
+            "en": "`bool(\"false\")` returns `True` in Python because the string is non-empty. Use `lines[3].strip() == \"true\"`."
+          }
+        },
+        {
+          "id": "py-typeerror-str-float",
+          "pattern": "TypeError: can't multiply sequence",
+          "target": "stderr",
+          "message": {
+            "es": "Estás multiplicando texto en lugar de números. Convierte el precio con `float(...)` y la cantidad con `int(...)`.",
+            "en": "You are multiplying text instead of numbers. Convert the price with `float(...)` and the quantity with `int(...)`."
+          }
+        }
+      ]
+    },
+    "rust": {
+      "language": "rust",
+      "packId": "pack-rust",
+      "starter": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let lines: Vec<&str> = raw.trim().lines().collect();\n    let producto = lines[0].trim();\n\n    // 1. Convierte lines[1] a f64 con .parse::<f64>()\n    // 2. Convierte lines[2] a i32 con .parse::<i32>()\n    // 3. Compara lines[3].trim() == \"true\"\n    // 4. Calcula subtotal, descuento y total (recuerda convertir cantidad a f64)\n    // 5. Imprime usando {:.2}\n}\n",
+      "referenceSolution": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let lines: Vec<&str> = raw.trim().lines().collect();\n    let producto = lines[0].trim();\n    let precio: f64 = lines[1].trim().parse().expect(\"precio válido\");\n    let cantidad: i32 = lines[2].trim().parse().expect(\"cantidad válida\");\n    let tiene_descuento = lines[3].trim() == \"true\";\n\n    let subtotal = precio * (cantidad as f64);\n    let descuento = if tiene_descuento { subtotal * 0.1 } else { 0.0 };\n    let total = subtotal - descuento;\n    let etiqueta = if tiene_descuento { \"si\" } else { \"no\" };\n\n    println!(\n        \"{}: {} x {:.2} = {:.2} (descuento: {})\",\n        producto, cantidad, precio, total, etiqueta\n    );\n}\n",
+      "errorHints": [
+        {
+          "id": "rs-mismatched-numeric-types",
+          "pattern": "cannot multiply `f64` by `i32`",
+          "target": "stderr",
+          "message": {
+            "es": "Rust no mezcla automáticamente enteros (`i32`) y decimales (`f64`). Convierte `cantidad` con `(cantidad as f64)` antes de multiplicar.",
+            "en": "Rust does not automatically mix integers (`i32`) and floats (`f64`). Cast `cantidad` using `(cantidad as f64)` before multiplying."
+          }
+        },
+        {
+          "id": "rs-parse-result",
+          "pattern": "expected `f64`, found `Result",
+          "target": "stderr",
+          "message": {
+            "es": "`.parse()` devuelve un `Result` porque el texto podría no ser un número válido. Usa `.parse::<f64>().expect(...)` para extraer el número.",
+            "en": "`.parse()` returns a `Result` because text might not be a valid number. Use `.parse::<f64>().expect(...)` to unwrap the number."
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "id": "universal-04-loops-iteration",
+  "slug": "bucles-e-iteracion",
+  "order": 4,
+  "defaultLocale": "es",
+  "difficulty": "beginner",
+  "estimatedMinutes": 20,
+  "conceptKey": "loops_and_iteration",
+  "interactiveWidget": "stepper_visualizer",
+  "widgetConfig": {
+    "title": {
+      "es": "Recorrido del bucle sobre [18, 22, 15, 25, 20]",
+      "en": "Loop trace over [18, 22, 15, 25, 20]"
+    },
+    "steps": [
+      {
+        "step": 1,
+        "label": { "es": "Inicio antes del bucle", "en": "Initial state before loop" },
+        "state": { "suma": 0, "calidos": 0, "maximo": 18 }
+      },
+      {
+        "step": 2,
+        "label": { "es": "Iteración 1 (temp = 18)", "en": "Iteration 1 (temp = 18)" },
+        "state": { "suma": 18, "calidos": 0, "maximo": 18 }
+      },
+      {
+        "step": 3,
+        "label": { "es": "Iteración 2 (temp = 22)", "en": "Iteration 2 (temp = 22)" },
+        "state": { "suma": 40, "calidos": 1, "maximo": 22 }
+      },
+      {
+        "step": 4,
+        "label": { "es": "Iteración 3 (temp = 15)", "en": "Iteration 3 (temp = 15)" },
+        "state": { "suma": 55, "calidos": 1, "maximo": 22 }
+      },
+      {
+        "step": 5,
+        "label": { "es": "Iteración 4 (temp = 25)", "en": "Iteration 4 (temp = 25)" },
+        "state": { "suma": 80, "calidos": 2, "maximo": 25 }
+      },
+      {
+        "step": 6,
+        "label": { "es": "Iteración 5 (temp = 20)", "en": "Iteration 5 (temp = 20)" },
+        "state": { "suma": 100, "calidos": 3, "maximo": 25 }
+      }
+    ]
+  },
+  "title": {
+    "es": "Bucles e iteración",
+    "en": "Loops and Iteration"
+  },
+  "summary": {
+    "es": "Repite tareas de forma controlada usando bucles y acumuladores para sumar, contar y encontrar valores máximos en listas de datos.",
+    "en": "Repeat work reliably using loops and accumulators to sum, count, and find maximum values across lists of data."
+  },
+  "explanation": {
+    "es": "Cuando necesitas aplicar la misma operación a 5, 50 o 5 000 elementos, escribir el mismo código muchas veces no es práctico. Un **bucle** repite un bloque de instrucciones automáticamente para cada elemento o mientras se cumpla una condición.\n\n### Patrones esenciales dentro de un bucle\n1. **Acumulador de suma:** empieza en `0` antes del bucle y en cada vuelta suma el elemento actual (`suma = suma + valor`).\n2. **Contador con condición:** empieza en `0` y aumenta en `1` solo cuando el elemento cumple una regla (por ejemplo, `valor >= 20`).\n3. **Búsqueda de máximo:** guarda el mayor valor visto hasta el momento. **Detalle clave:** inicializa el máximo con el **primer elemento de la lista**, no con `0`. Si todas las temperaturas son negativas (como `-5`, `-2`, `-10`), empezar en `0` devolvería `0` por error.\n\n### Cuándo termina un bucle\nTodo bucle debe avanzar hacia una condición de parada clara. Cuando recorres una lista elemento por elemento (`for`), el bucle termina automáticamente después del último elemento.",
+    "en": "When you need to apply the same step to 5, 50, or 5,000 values, copying the same code over and over is impractical. A **loop** repeats a block of instructions automatically for each item or while a condition stays true.\n\n### Essential loop patterns\n1. **Sum accumulator:** starts at `0` before the loop and adds the current item on each step (`sum = sum + value`).\n2. **Conditional counter:** starts at `0` and increments by `1` only when an item meets a rule (for example, `value >= 20`).\n3. **Maximum tracker:** stores the highest value seen so far. **Key detail:** initialize the maximum with the **first item in the list**, not `0`. If all temperatures are negative (such as `-5`, `-2`, `-10`), starting at `0` would wrongly report `0`.\n\n### When a loop stops\nEvery loop must make progress toward a clear stopping point. When iterating over a list item by item (`for`), the loop stops automatically after the last item."
+  },
+  "instructions": {
+    "es": "Recibirás una línea con números enteros separados por espacios que representan temperaturas registradas durante varios días (siempre habrá al menos una temperatura).\n\nUsa un bucle para recorrer las temperaturas y calcular:\n- `total`: cantidad total de lecturas\n- `suma`: suma de todas las temperaturas\n- `calidos`: cuántas temperaturas son mayores o iguales a `20`\n- `max`: la temperatura más alta (incluyendo el caso en que todas sean negativas)\n\nImprime una sola línea con exactamente este formato:\n`total=<total> suma=<suma> calidos=<calidos> max=<max>`",
+    "en": "You will receive a single line of space-separated integers representing daily temperature readings (there will always be at least one reading).\n\nUse a loop to iterate over the readings and compute:\n- `total`: total number of readings\n- `suma`: sum of all temperatures\n- `calidos`: how many temperatures are greater than or equal to `20`\n- `max`: the highest temperature (including when all readings are negative)\n\nPrint a single line using this exact format:\n`total=<total> suma=<suma> calidos=<calidos> max=<max>`"
+  },
+  "hints": [
+    {
+      "level": 1,
+      "text": {
+        "es": "Divide la línea de entrada por espacios y convierte cada elemento en un número entero antes de iniciar el bucle.",
+        "en": "Split the input line by spaces and convert each element into an integer before starting the loop."
+      }
+    },
+    {
+      "level": 2,
+      "text": {
+        "es": "Declara `suma = 0`, `calidos = 0` y `maximo = temperaturas[0]` antes del bucle. Dentro del bucle, actualiza las tres variables para cada temperatura.",
+        "en": "Declare `suma = 0`, `calidos = 0`, and `maximo = temperaturas[0]` before the loop. Inside the loop, update all three variables for each temperature."
+      }
+    },
+    {
+      "level": 3,
+      "text": {
+        "es": "Para contar días cálidos usa `temp >= 20` (no `> 20`), y al terminar el bucle imprime `total=<cantidad> suma=<suma> calidos=<calidos> max=<maximo>`.",
+        "en": "To count warm days use `temp >= 20` (not `> 20`), and after the loop print `total=<count> suma=<sum> calidos=<warm> max=<max>`."
+      }
+    }
+  ],
+  "tags": ["bucles", "iteracion", "acumuladores", "listas", "maximo"],
+  "testCases": [
+    {
+      "id": "tc-temps-mixed",
+      "name": {
+        "es": "Lista variada de 5 temperaturas",
+        "en": "Mixed list of 5 temperatures"
+      },
+      "input": "18 22 15 25 20",
+      "expectedOutput": "total=5 suma=100 calidos=3 max=25",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "20 también cuenta como cálido porque la condición es >= 20.",
+        "en": "20 also counts as warm because the condition is >= 20."
+      }
+    },
+    {
+      "id": "tc-temps-cool",
+      "name": {
+        "es": "Ningún día cálido",
+        "en": "No warm days"
+      },
+      "input": "10 12 19",
+      "expectedOutput": "total=3 suma=41 calidos=0 max=19",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-temps-all-negative",
+      "name": {
+        "es": "Todas las temperaturas negativas",
+        "en": "All negative temperatures"
+      },
+      "input": "-5 -2 -10",
+      "expectedOutput": "total=3 suma=-17 calidos=0 max=-2",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "Si inicializaste `max = 0`, el resultado será 0 en lugar de -2. Inicialízalo con el primer elemento de la lista.",
+        "en": "If you initialized `max = 0`, the result will be 0 instead of -2. Initialize it with the first element of the list."
+      }
+    },
+    {
+      "id": "tc-temps-single-hidden",
+      "name": {
+        "es": "Una sola lectura exactamente en 20",
+        "en": "Single reading exactly at 20"
+      },
+      "input": "20",
+      "expectedOutput": "total=1 suma=20 calidos=1 max=20",
+      "comparison": "trimmed",
+      "hidden": true,
+      "weight": 1
+    }
+  ],
+  "adapters": {
+    "javascript": {
+      "language": "javascript",
+      "packId": "pack-javascript",
+      "starter": "const temps = readInput()\n  .trim()\n  .split(/\\s+/)\n  .map((item) => Number.parseInt(item, 10));\n\n// 1. Inicializa suma, calidos y maximo (recuerda usar temps[0] para maximo)\n// 2. Recorre temps con un bucle for\n// 3. Imprime: total=<total> suma=<suma> calidos=<calidos> max=<maximo>\n",
+      "referenceSolution": "const temps = readInput()\n  .trim()\n  .split(/\\s+/)\n  .map((item) => Number.parseInt(item, 10));\n\nlet suma = 0;\nlet calidos = 0;\nlet maximo = temps[0];\n\nfor (const temp of temps) {\n  suma += temp;\n  if (temp >= 20) {\n    calidos += 1;\n  }\n  if (temp > maximo) {\n    maximo = temp;\n  }\n}\n\nconsole.log(`total=${temps.length} suma=${suma} calidos=${calidos} max=${maximo}`);\n",
+      "errorHints": [
+        {
+          "id": "js-max-initialized-zero",
+          "pattern": "maximo\\s*=\\s*0",
+          "target": "code",
+          "message": {
+            "es": "Inicializar `maximo = 0` falla cuando todas las temperaturas son negativas. Usa `let maximo = temps[0]`.",
+            "en": "Initializing `maximo = 0` fails when all temperatures are negative. Use `let maximo = temps[0]`."
+          }
+        },
+        {
+          "id": "js-const-reassignment",
+          "pattern": "Assignment to constant variable",
+          "target": "stderr",
+          "message": {
+            "es": "Las variables acumuladoras (`suma`, `calidos`, `maximo`) cambian en cada iteración: decláralas con `let` en lugar de `const`.",
+            "en": "Accumulator variables (`suma`, `calidos`, `maximo`) change on each iteration: declare them with `let` instead of `const`."
+          }
+        }
+      ]
+    },
+    "python": {
+      "language": "python",
+      "packId": "pack-python",
+      "starter": "import sys\n\ntemps = [int(x) for x in sys.stdin.read().strip().split()]\n\n# 1. Inicializa suma, calidos y maximo (usa temps[0] para maximo)\n# 2. Recorre temps con un bucle for\n# 3. Imprime: total=<total> suma=<suma> calidos=<calidos> max=<maximo>\n",
+      "referenceSolution": "import sys\n\ntemps = [int(x) for x in sys.stdin.read().strip().split()]\n\nsuma = 0\ncalidos = 0\nmaximo = temps[0]\n\nfor temp in temps:\n    suma += temp\n    if temp >= 20:\n        calidos += 1\n    if temp > maximo:\n        maximo = temp\n\nprint(f\"total={len(temps)} suma={suma} calidos={calidos} max={maximo}\")\n",
+      "errorHints": [
+        {
+          "id": "py-max-zero",
+          "pattern": "maximo\\s*=\\s*0",
+          "target": "code",
+          "message": {
+            "es": "Si empiezas `maximo = 0`, las listas con solo números negativos darán un máximo incorrecto. Empieza con `maximo = temps[0]`.",
+            "en": "If you start with `maximo = 0`, lists with only negative numbers will report the wrong maximum. Start with `maximo = temps[0]`."
+          }
+        },
+        {
+          "id": "py-indentation-error",
+          "pattern": "IndentationError",
+          "target": "stderr",
+          "message": {
+            "es": "En Python el cuerpo del bucle `for` y de cada `if` debe tener sangría constante (4 espacios).",
+            "en": "In Python, the body of a `for` loop and each `if` must use consistent indentation (4 spaces)."
+          }
+        }
+      ]
+    },
+    "rust": {
+      "language": "rust",
+      "packId": "pack-rust",
+      "starter": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let temps: Vec<i32> = raw\n        .split_whitespace()\n        .map(|s| s.parse::<i32>().expect(\"entero válido\"))\n        .collect();\n\n    // 1. Declara mut suma, mut calidos y mut maximo = temps[0]\n    // 2. Recorre &temps con un bucle for\n    // 3. Imprime: total=<total> suma=<suma> calidos=<calidos> max=<maximo>\n}\n",
+      "referenceSolution": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let temps: Vec<i32> = raw\n        .split_whitespace()\n        .map(|s| s.parse::<i32>().expect(\"entero válido\"))\n        .collect();\n\n    let mut suma: i32 = 0;\n    let mut calidos: usize = 0;\n    let mut maximo: i32 = temps[0];\n\n    for &temp in &temps {\n        suma += temp;\n        if temp >= 20 {\n            calidos += 1;\n        }\n        if temp > maximo {\n            maximo = temp;\n        }\n    }\n\n    println!(\n        \"total={} suma={} calidos={} max={}\",\n        temps.len(),\n        suma,\n        calidos,\n        maximo\n    );\n}\n",
+      "errorHints": [
+        {
+          "id": "rs-immutable-accumulator",
+          "pattern": "cannot assign twice to immutable variable",
+          "target": "stderr",
+          "message": {
+            "es": "En Rust las variables son inmutables por defecto. Agrega `mut` (`let mut suma = 0;`) a los acumuladores que cambian en el bucle.",
+            "en": "Variables in Rust are immutable by default. Add `mut` (`let mut suma = 0;`) to accumulators that change inside the loop."
+          }
+        },
+        {
+          "id": "rs-moved-vec-in-for",
+          "pattern": "borrow of moved value: `temps`",
+          "target": "stderr",
+          "message": {
+            "es": "Si iteras con `for temp in temps`, el vector se consume y luego no puedes llamar `temps.len()`. Itera por referencia con `for &temp in &temps`.",
+            "en": "Iterating with `for temp in temps` moves the vector so you cannot call `temps.len()` afterward. Iterate by reference with `for &temp in &temps`."
+          }
+        }
+      ]
+    }
+  }
+}

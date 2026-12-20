@@ -7,7 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "validate:content": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./src/lib/execution/__tests__/register-loader.mjs scripts/validate-content.ts"
   },
   "dependencies": {
     "@serwist/next": "^9.6.0",

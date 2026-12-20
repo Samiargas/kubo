@@ -75,6 +75,135 @@ export const LessonSchema = z.object({
 export type Lesson = z.infer<typeof LessonSchema>;
 export type LessonInput = z.input<typeof LessonSchema>;
 
+// ---------------------------------------------------------------------------
+// Universal Concept Lessons (Language-Agnostic Seed Curriculum)
+// ---------------------------------------------------------------------------
+
+export const InteractiveWidgetSchema = z.enum([
+  "utf8_inspector",
+  "stepper_visualizer",
+  "fill_the_blank",
+  "code_ordering",
+]);
+export type InteractiveWidget = z.infer<typeof InteractiveWidgetSchema>;
+
+export const UniversalAdapterLanguageSchema = z.enum([
+  "python",
+  "javascript",
+  "rust",
+]);
+export type UniversalAdapterLanguage = z.infer<
+  typeof UniversalAdapterLanguageSchema
+>;
+
+export const ProgressiveHintSchema = z.object({
+  level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  text: LocalizedTextSchema,
+});
+export type ProgressiveHint = z.infer<typeof ProgressiveHintSchema>;
+
+export const AdapterErrorHintSchema = z
+  .object({
+    id: z.string().min(1),
+    pattern: z.string().min(1),
+    target: z.enum(["stderr", "stdout", "code"]).default("stderr"),
+    message: LocalizedTextSchema,
+  })
+  .superRefine((hint, ctx) => {
+    try {
+      new RegExp(hint.pattern);
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        path: ["pattern"],
+        message: "pattern must be a valid regular expression",
+      });
+    }
+  });
+export type AdapterErrorHint = z.infer<typeof AdapterErrorHintSchema>;
+
+export const UniversalLanguageAdapterSchema = z.object({
+  language: UniversalAdapterLanguageSchema,
+  packId: z.string().min(1),
+  starter: z.string().min(1),
+  referenceSolution: z.string().min(1),
+  errorHints: z.array(AdapterErrorHintSchema).min(1),
+});
+export type UniversalLanguageAdapter = z.infer<
+  typeof UniversalLanguageAdapterSchema
+>;
+
+export const UniversalLessonSchema = z
+  .object({
+    id: z.string().min(1),
+    slug: SlugSchema,
+    order: z.number().int().positive(),
+    defaultLocale: LocaleSchema.default("es"),
+    difficulty: z.enum(["beginner", "intermediate", "advanced"]),
+    estimatedMinutes: z.number().int().positive().max(240),
+    conceptKey: z
+      .string()
+      .min(1)
+      .regex(/^[a-z0-9_]+$/, "Must be lowercase snake_case"),
+    interactiveWidget: InteractiveWidgetSchema,
+    widgetConfig: z.record(z.string(), z.unknown()).optional(),
+    title: LocalizedTextSchema,
+    summary: LocalizedTextSchema,
+    explanation: LocalizedTextSchema,
+    instructions: LocalizedTextSchema,
+    hints: z.array(ProgressiveHintSchema).length(3),
+    tags: z.array(z.string().min(1)).min(1),
+    testCases: z.array(TestCaseSchema).min(1),
+    adapters: z.object({
+      python: UniversalLanguageAdapterSchema,
+      javascript: UniversalLanguageAdapterSchema,
+      rust: UniversalLanguageAdapterSchema,
+    }),
+    executionLimits: ExecutionLimitsSchema.optional(),
+  })
+  .superRefine((lesson, ctx) => {
+    const expectedLevels = [1, 2, 3] as const;
+    expectedLevels.forEach((expectedLevel, index) => {
+      const hint = lesson.hints[index];
+      if (!hint || hint.level !== expectedLevel) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["hints", index, "level"],
+          message: `Progressive hints must be ordered with levels 1, 2, 3 (expected ${expectedLevel})`,
+        });
+      }
+    });
+
+    const adapterKeys: UniversalAdapterLanguage[] = [
+      "python",
+      "javascript",
+      "rust",
+    ];
+    for (const key of adapterKeys) {
+      if (lesson.adapters[key].language !== key) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["adapters", key, "language"],
+          message: `Adapter "${key}" must declare language "${key}"`,
+        });
+      }
+    }
+
+    const seenTestCaseIds = new Set<string>();
+    lesson.testCases.forEach((tc, index) => {
+      if (seenTestCaseIds.has(tc.id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["testCases", index, "id"],
+          message: `Duplicate testCase id "${tc.id}"`,
+        });
+      }
+      seenTestCaseIds.add(tc.id);
+    });
+  });
+export type UniversalLesson = z.infer<typeof UniversalLessonSchema>;
+export type UniversalLessonInput = z.input<typeof UniversalLessonSchema>;
+
 export const LanguagePackSchema = z.object({
   id: z.string().min(1),
   slug: SlugSchema,

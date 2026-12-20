@@ -1,0 +1,236 @@
+{
+  "id": "universal-05-functions-decomposition",
+  "slug": "funciones-y-descomposicion",
+  "order": 5,
+  "defaultLocale": "es",
+  "difficulty": "beginner",
+  "estimatedMinutes": 20,
+  "conceptKey": "functions_and_decomposition",
+  "interactiveWidget": "code_ordering",
+  "widgetConfig": {
+    "prompt": {
+      "es": "Ordena los bloques para descomponer el cálculo de calificaciones en funciones claras y reutilizables:",
+      "en": "Order the blocks to decompose the grade calculation into clear, reusable functions:"
+    },
+    "blocks": [
+      {
+        "id": "b1",
+        "order": 1,
+        "label": {
+          "es": "Definir función calcularPromedio(notas) que devuelve la media aritmética",
+          "en": "Define function calculateAverage(scores) returning the arithmetic mean"
+        }
+      },
+      {
+        "id": "b2",
+        "order": 2,
+        "label": {
+          "es": "Definir función obtenerNivel(promedio) que devuelve el nivel textual",
+          "en": "Define function getLevel(average) returning the text tier"
+        }
+      },
+      {
+        "id": "b3",
+        "order": 3,
+        "label": {
+          "es": "Definir función formatearReporte(promedio, nivel) que construye la línea final",
+          "en": "Define function formatReport(average, level) building the output line"
+        }
+      },
+      {
+        "id": "b4",
+        "order": 4,
+        "label": {
+          "es": "Leer las notas, llamar a las tres funciones en cadena e imprimir el reporte",
+          "en": "Read the scores, compose the three functions, and print the report"
+        }
+      }
+    ]
+  },
+  "title": {
+    "es": "Funciones y descomposición",
+    "en": "Functions and Decomposition"
+  },
+  "summary": {
+    "es": "Divide problemas grandes en funciones pequeñas con una sola responsabilidad, entradas claras y valores de retorno reutilizables.",
+    "en": "Break larger problems into small, single-purpose functions with clear inputs and reusable return values."
+  },
+  "explanation": {
+    "es": "Cuando un programa crece, poner todas las instrucciones juntas en un solo bloque hace difícil encontrar errores o reutilizar partes. **Descomponer** significa dividir un problema grande en tareas pequeñas e independientes.\n\n### ¿Qué es una función?\nUna **función** es un bloque de código con nombre que:\n1. Recibe datos de entrada llamados **parámetros**.\n2. Realiza una tarea concreta.\n3. Devuelve un resultado mediante **retorno** (`return`).\n\n### Diferencia entre devolver e imprimir\n- **Imprimir** (`console.log`, `print`, `println!`) muestra texto en pantalla, pero no entrega el valor a otras partes del programa.\n- **Devolver** (`return`) entrega el resultado para que otra función pueda usarlo como entrada.\n\n### Componer funciones pequeñas\nEn este ejercicio dividirás el problema en tres funciones sencillas:\n1. Calcular el promedio de una lista de notas.\n2. Clasificar ese promedio en un nivel (`Excelente`, `Bueno`, `Suficiente` o `Por mejorar`).\n3. Dar formato al texto final del reporte.\n\nCada función hace una sola cosa, se entiende de un vistazo y puede probarse por separado.",
+    "en": "As a program grows, keeping every instruction in one long block makes it hard to spot bugs or reuse logic. **Decomposition** means splitting a larger problem into small, independent tasks.\n\n### What is a function?\nA **function** is a named block of code that:\n1. Receives input values called **parameters**.\n2. Performs one focused task.\n3. Sends back a result with a **return** value.\n\n### Returning vs. printing\n- **Printing** (`console.log`, `print`, `println!`) displays text on screen, but does not hand the value to the rest of your program.\n- **Returning** (`return`) passes the result back so another function can use it as input.\n\n### Composing small functions\nIn this exercise you will split the task into three focused functions:\n1. Compute the average of a list of scores.\n2. Classify that average into a tier (`Excelente`, `Bueno`, `Suficiente`, or `Por mejorar`).\n3. Format the final report line.\n\nEach function has one clear job, reads cleanly, and can be tested independently."
+  },
+  "instructions": {
+    "es": "Recibirás una línea con calificaciones enteras entre `0` y `100` separadas por espacios (al menos una calificación).\n\nDescompón tu solución en tres funciones:\n1. `calcularPromedio`: recibe las calificaciones y devuelve su promedio numérico.\n2. `obtenerNivel`: recibe el promedio y devuelve:\n   - `\"Excelente\"` si `promedio >= 90`\n   - `\"Bueno\"` si `promedio >= 75`\n   - `\"Suficiente\"` si `promedio >= 60`\n   - `\"Por mejorar\"` en cualquier otro caso\n3. `formatearReporte`: recibe el promedio y el nivel y devuelve el texto con el promedio redondeado a 1 decimal:\n   `Promedio: <promedio> | Nivel: <nivel>`\n\nPor último, llama a las funciones con la entrada recibida e imprime el reporte resultante.",
+    "en": "You will receive a single line of space-separated integer scores between `0` and `100` (at least one score).\n\nDecompose your solution into three functions:\n1. `calcularPromedio` (or snake_case equivalent): takes the scores and returns their numeric average.\n2. `obtenerNivel`: takes the average and returns:\n   - `\"Excelente\"` if `average >= 90`\n   - `\"Bueno\"` if `average >= 75`\n   - `\"Suficiente\"` if `average >= 60`\n   - `\"Por mejorar\"` otherwise\n3. `formatearReporte`: takes the average and level and returns the formatted string with the average rounded to 1 decimal place:\n   `Promedio: <promedio> | Nivel: <nivel>`\n\nFinally, call your functions on the input and print the resulting report."
+  },
+  "hints": [
+    {
+      "level": 1,
+      "text": {
+        "es": "Empieza escribiendo `calcularPromedio`: suma todas las calificaciones y divide el total entre la cantidad de elementos. Asegúrate de usar `return` para devolver el número.",
+        "en": "Start by writing `calcularPromedio`: sum all scores and divide by the number of elements. Make sure to use `return` to hand back the number."
+      }
+    },
+    {
+      "level": 2,
+      "text": {
+        "es": "En `obtenerNivel`, evalúa los umbrales de mayor a menor (`>= 90`, luego `>= 75`, luego `>= 60` y por último `\"Por mejorar\"`) para que una nota de 95 no caiga primero en `>= 60`.",
+        "en": "In `obtenerNivel`, check thresholds from highest to lowest (`>= 90`, then `>= 75`, then `>= 60`, then `\"Por mejorar\"`) so a score of 95 does not match `>= 60` first."
+      }
+    },
+    {
+      "level": 3,
+      "text": {
+        "es": "En `formatearReporte`, formatea el promedio con exactamente 1 decimal (`toFixed(1)` en JavaScript o `:.1f` en Python y Rust) y devuelve `Promedio: <valor> | Nivel: <nivel>`. Solo imprime al final del programa.",
+        "en": "In `formatearReporte`, format the average to exactly 1 decimal place (`toFixed(1)` in JavaScript or `:.1f` in Python and Rust) and return `Promedio: <value> | Nivel: <level>`. Print only at the end of the program."
+      }
+    }
+  ],
+  "tags": ["funciones", "descomposicion", "parametros", "retorno", "modularidad"],
+  "testCases": [
+    {
+      "id": "tc-grades-good",
+      "name": {
+        "es": "Promedio exacto nivel Bueno",
+        "en": "Exact average at Bueno level"
+      },
+      "input": "80 90 70",
+      "expectedOutput": "Promedio: 80.0 | Nivel: Bueno",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-grades-excellent",
+      "name": {
+        "es": "Promedio sobresaliente nivel Excelente",
+        "en": "High average at Excelente level"
+      },
+      "input": "95 92 98",
+      "expectedOutput": "Promedio: 95.0 | Nivel: Excelente",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-grades-sufficient",
+      "name": {
+        "es": "Límite exacto nivel Suficiente",
+        "en": "Exact boundary at Suficiente level"
+      },
+      "input": "60 60 60",
+      "expectedOutput": "Promedio: 60.0 | Nivel: Suficiente",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-grades-needs-improvement",
+      "name": {
+        "es": "Promedio decimal nivel Por mejorar",
+        "en": "Decimal average at Por mejorar level"
+      },
+      "input": "40 55 50",
+      "expectedOutput": "Promedio: 48.3 | Nivel: Por mejorar",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "(40 + 55 + 50) / 3 = 48.333..., que con 1 decimal se muestra como 48.3.",
+        "en": "(40 + 55 + 50) / 3 = 48.333..., which formats to 48.3 with 1 decimal place."
+      }
+    },
+    {
+      "id": "tc-grades-boundary-75-hidden",
+      "name": {
+        "es": "Límite exacto 75 nivel Bueno",
+        "en": "Exact boundary 75 at Bueno level"
+      },
+      "input": "75 75",
+      "expectedOutput": "Promedio: 75.0 | Nivel: Bueno",
+      "comparison": "trimmed",
+      "hidden": true,
+      "weight": 1
+    }
+  ],
+  "adapters": {
+    "javascript": {
+      "language": "javascript",
+      "packId": "pack-javascript",
+      "starter": "function calcularPromedio(notas) {\n  // Suma las notas y devuelve el promedio\n}\n\nfunction obtenerNivel(promedio) {\n  // Devuelve \"Excelente\", \"Bueno\", \"Suficiente\" o \"Por mejorar\"\n}\n\nfunction formatearReporte(promedio, nivel) {\n  // Devuelve \"Promedio: <1 decimal> | Nivel: <nivel>\"\n}\n\nconst notas = readInput()\n  .trim()\n  .split(/\\s+/)\n  .map((item) => Number.parseInt(item, 10));\n\nconst promedio = calcularPromedio(notas);\nconst nivel = obtenerNivel(promedio);\nconsole.log(formatearReporte(promedio, nivel));\n",
+      "referenceSolution": "function calcularPromedio(notas) {\n  let suma = 0;\n  for (const nota of notas) {\n    suma += nota;\n  }\n  return suma / notas.length;\n}\n\nfunction obtenerNivel(promedio) {\n  if (promedio >= 90) {\n    return \"Excelente\";\n  }\n  if (promedio >= 75) {\n    return \"Bueno\";\n  }\n  if (promedio >= 60) {\n    return \"Suficiente\";\n  }\n  return \"Por mejorar\";\n}\n\nfunction formatearReporte(promedio, nivel) {\n  return `Promedio: ${promedio.toFixed(1)} | Nivel: ${nivel}`;\n}\n\nconst notas = readInput()\n  .trim()\n  .split(/\\s+/)\n  .map((item) => Number.parseInt(item, 10));\n\nconst promedio = calcularPromedio(notas);\nconst nivel = obtenerNivel(promedio);\nconsole.log(formatearReporte(promedio, nivel));\n",
+      "errorHints": [
+        {
+          "id": "js-missing-return-undefined",
+          "pattern": "Cannot read properties of undefined|\\bundefined\\b",
+          "target": "stderr",
+          "message": {
+            "es": "Una de tus funciones devolvió `undefined`. Revisa que `calcularPromedio`, `obtenerNivel` y `formatearReporte` tengan una instrucción `return`.",
+            "en": "One of your functions returned `undefined`. Check that `calcularPromedio`, `obtenerNivel`, and `formatearReporte` all include a `return` statement."
+          }
+        },
+        {
+          "id": "js-undefined-in-stdout",
+          "pattern": "undefined",
+          "target": "stdout",
+          "message": {
+            "es": "Apareció `undefined` en la salida. Esto suele pasar cuando una función imprime en lugar de usar `return`.",
+            "en": "`undefined` appeared in the output. This usually happens when a function logs instead of using `return`."
+          }
+        }
+      ]
+    },
+    "python": {
+      "language": "python",
+      "packId": "pack-python",
+      "starter": "import sys\n\ndef calcular_promedio(notas):\n    # Suma las notas y devuelve el promedio\n    pass\n\ndef obtener_nivel(promedio):\n    # Devuelve \"Excelente\", \"Bueno\", \"Suficiente\" o \"Por mejorar\"\n    pass\n\ndef formatear_reporte(promedio, nivel):\n    # Devuelve \"Promedio: <1 decimal> | Nivel: <nivel>\"\n    pass\n\nnotas = [int(x) for x in sys.stdin.read().strip().split()]\npromedio = calcular_promedio(notas)\nnivel = obtener_nivel(promedio)\nprint(formatear_reporte(promedio, nivel))\n",
+      "referenceSolution": "import sys\n\ndef calcular_promedio(notas):\n    return sum(notas) / len(notas)\n\ndef obtener_nivel(promedio):\n    if promedio >= 90:\n        return \"Excelente\"\n    if promedio >= 75:\n        return \"Bueno\"\n    if promedio >= 60:\n        return \"Suficiente\"\n    return \"Por mejorar\"\n\ndef formatear_reporte(promedio, nivel):\n    return f\"Promedio: {promedio:.1f} | Nivel: {nivel}\"\n\nnotas = [int(x) for x in sys.stdin.read().strip().split()]\npromedio = calcular_promedio(notas)\nnivel = obtener_nivel(promedio)\nprint(formatear_reporte(promedio, nivel))\n",
+      "errorHints": [
+        {
+          "id": "py-missing-return-none",
+          "pattern": "NoneType|\\bNone\\b",
+          "target": "stderr",
+          "message": {
+            "es": "Una función devolvió `None`. Asegúrate de reemplazar `pass` y usar `return` para entregar el resultado.",
+            "en": "A function returned `None`. Make sure to replace `pass` and use `return` to hand back the result."
+          }
+        },
+        {
+          "id": "py-integer-division",
+          "pattern": "//",
+          "target": "code",
+          "message": {
+            "es": "El operador `//` hace división entera y descarta los decimales. Usa `/` para conservar los decimales del promedio.",
+            "en": "The `//` operator performs integer division and drops decimals. Use `/` to keep decimal precision in the average."
+          }
+        }
+      ]
+    },
+    "rust": {
+      "language": "rust",
+      "packId": "pack-rust",
+      "starter": "use std::io::{self, Read};\n\nfn calcular_promedio(notas: &[i32]) -> f64 {\n    // Suma las notas y devuelve el promedio como f64\n    0.0\n}\n\nfn obtener_nivel(promedio: f64) -> &'static str {\n    // Devuelve \"Excelente\", \"Bueno\", \"Suficiente\" o \"Por mejorar\"\n    \"\"\n}\n\nfn formatear_reporte(promedio: f64, nivel: &str) -> String {\n    // Devuelve \"Promedio: <1 decimal> | Nivel: <nivel>\"\n    String::new()\n}\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let notas: Vec<i32> = raw\n        .split_whitespace()\n        .map(|s| s.parse::<i32>().expect(\"nota válida\"))\n        .collect();\n\n    let promedio = calcular_promedio(&notas);\n    let nivel = obtener_nivel(promedio);\n    println!(\"{}\", formatear_reporte(promedio, nivel));\n}\n",
+      "referenceSolution": "use std::io::{self, Read};\n\nfn calcular_promedio(notas: &[i32]) -> f64 {\n    let suma: i32 = notas.iter().sum();\n    (suma as f64) / (notas.len() as f64)\n}\n\nfn obtener_nivel(promedio: f64) -> &'static str {\n    if promedio >= 90.0 {\n        \"Excelente\"\n    } else if promedio >= 75.0 {\n        \"Bueno\"\n    } else if promedio >= 60.0 {\n        \"Suficiente\"\n    } else {\n        \"Por mejorar\"\n    }\n}\n\nfn formatear_reporte(promedio: f64, nivel: &str) -> String {\n    format!(\"Promedio: {:.1} | Nivel: {}\", promedio, nivel)\n}\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let notas: Vec<i32> = raw\n        .split_whitespace()\n        .map(|s| s.parse::<i32>().expect(\"nota válida\"))\n        .collect();\n\n    let promedio = calcular_promedio(&notas);\n    let nivel = obtener_nivel(promedio);\n    println!(\"{}\", formatear_reporte(promedio, nivel));\n}\n",
+      "errorHints": [
+        {
+          "id": "rs-semicolon-return-unit",
+          "pattern": "expected `f64`, found `\\(\\)`|expected `String`, found `\\(\\)`",
+          "target": "stderr",
+          "message": {
+            "es": "En Rust, poner `;` al final de la última expresión hace que la función devuelva `()` en lugar del valor. Quita el punto y coma final o usa `return`.",
+            "en": "In Rust, adding a trailing `;` to the final expression makes the function return `()` instead of the value. Remove the trailing semicolon or use `return`."
+          }
+        },
+        {
+          "id": "rs-int-division",
+          "pattern": "cannot divide `i32` by `usize`",
+          "target": "stderr",
+          "message": {
+            "es": "Convierte tanto la suma como `notas.len()` a `f64` antes de dividir: `(suma as f64) / (notas.len() as f64)`.",
+            "en": "Cast both the sum and `notas.len()` to `f64` before dividing: `(suma as f64) / (notas.len() as f64)`."
+          }
+        }
+      ]
+    }
+  }
+}

@@ -79,6 +79,32 @@ Define una unidad pedagógica completa perteneciente a un `LanguagePack`.
 
 ---
 
+## 4b. `UniversalLesson`
+Define una lección conceptual agnóstica al lenguaje ubicada en `content/universal/`, con idioma por defecto `es`, campos bilingües listos para `en`, widget interactivo, 3 pistas progresivas y adaptadores para `python`, `javascript` y `rust`.
+
+| Campo | Tipo | Reglas / Default | Descripción |
+| --- | --- | --- | --- |
+| `id` | `string` | no vacío | Identificador único de la lección universal. |
+| `slug` | `string` | `kebab-case` | Slug URL-friendly. |
+| `order` | `number` | entero `>= 1` | Posición en la ruta universal. |
+| `defaultLocale` | `Locale` | default `"es"` | Idioma por defecto del contenido. |
+| `difficulty` | `enum` | `"beginner" \| "intermediate" \| "advanced"` | Nivel de dificultad. |
+| `estimatedMinutes` | `number` | entero `1..240` | Duración estimada en minutos. |
+| `conceptKey` | `string` | `snake_case` | Clave estable del concepto enseñado. |
+| `interactiveWidget` | `enum` | `"utf8_inspector" \| "stepper_visualizer" \| "fill_the_blank" \| "code_ordering"` | Widget interactivo asociado al concepto. |
+| `widgetConfig` | `Record<string, unknown>?` | opcional | Datos semilla declarativos para el widget interactivo. |
+| `title` | `LocalizedText` | ES/EN | Título de la lección. |
+| `summary` | `LocalizedText` | ES/EN | Resumen corto para listados. |
+| `explanation` | `LocalizedText` | ES/EN | Explicación conceptual clara en Markdown, sin jerga ni modismos. |
+| `instructions` | `LocalizedText` | ES/EN | Consigna del ejercicio con formato exacto de entrada/salida. |
+| `hints` | `ProgressiveHint[]` | exactamente 3 (`level`: `1`, `2`, `3`) | Pistas progresivas con texto ES/EN. |
+| `tags` | `string[]` | mínimo 1 | Etiquetas temáticas. |
+| `testCases` | `TestCase[]` | mínimo 1, IDs únicos | Casos de prueba compartidos entre todos los adaptadores. |
+| `adapters` | `{ python, javascript, rust }` | requerido | Adaptadores `UniversalLanguageAdapter` (`language`, `packId`, `starter`, `referenceSolution`, `errorHints`). |
+| `executionLimits` | `ExecutionLimits?` | opcional | Sobrescritura opcional de límites de ejecución. |
+
+---
+
 ## 5. `ExecutionResult`
 Resultado normalizado devuelto por cualquier motor de ejecución.
 

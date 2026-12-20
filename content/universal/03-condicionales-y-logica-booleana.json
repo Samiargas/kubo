@@ -1,0 +1,224 @@
+{
+  "id": "universal-03-conditionals-boolean",
+  "slug": "condicionales-y-logica-booleana",
+  "order": 3,
+  "defaultLocale": "es",
+  "difficulty": "beginner",
+  "estimatedMinutes": 15,
+  "conceptKey": "conditionals_and_booleans",
+  "interactiveWidget": "fill_the_blank",
+  "widgetConfig": {
+    "prompt": {
+      "es": "Completa las condiciones para decidir el acceso a la sala de cine:",
+      "en": "Fill in the conditions to decide access to the movie theater:"
+    },
+    "template": "if (___1___ tieneBoleto) -> DENEGADO: sin boleto\nelse if (edad ___2___ 18) -> PERMITIDO: entrada general\nelse if (edad >= 13 ___3___ conAdulto) -> PERMITIDO: con adulto\nelse -> DENEGADO: edad insuficiente",
+    "blanks": [
+      { "id": "1", "expected": "!", "options": ["!", "&&", "||"] },
+      { "id": "2", "expected": ">=", "options": [">", ">=", "=="] },
+      { "id": "3", "expected": "&&", "options": ["&&", "||", "!="] }
+    ]
+  },
+  "title": {
+    "es": "Condicionales y lógica booleana",
+    "en": "Conditionals and Boolean Logic"
+  },
+  "summary": {
+    "es": "Toma decisiones en tus programas combinando comparaciones y operadores lógicos Y (AND), O (OR) y NO (NOT).",
+    "en": "Make decisions in your programs by combining comparisons with AND, OR, and NOT logical operators."
+  },
+  "explanation": {
+    "es": "Un programa útil no siempre hace exactamente lo mismo: necesita **tomar decisiones** según los datos que recibe. Para eso existen las estructuras condicionales (`si` / `si no`).\n\n### Comparaciones\nUna comparación siempre produce un valor booleano (`verdadero` o `falso`):\n- `==` (igual a) y `!=` (distinto de)\n- `<` (menor que) y `<=` (menor o igual que)\n- `>` (mayor que) y `>=` (mayor o igual que)\n\n### Operadores lógicos\nCuando una decisión depende de más de una regla, combinamos condiciones:\n- **Y (`&&` en JavaScript/Rust, `and` en Python):** es verdadero solo si **ambas** condiciones se cumplen.\n- **O (`||` en JavaScript/Rust, `or` en Python):** es verdadero si **al menos una** condición se cumple.\n- **NO (`!` en JavaScript/Rust, `not` en Python):** invierte el resultado (verdadero pasa a falso y viceversa).\n\n### El orden de las condiciones importa\nEn una cadena de `if / else if / else`, el programa revisa cada rama de arriba hacia abajo y ejecuta **solo la primera** que sea verdadera. Por eso conviene verificar primero los requisitos obligatorios (como tener boleto) y cuidar los límites exactos (`>= 13` incluye a quien tiene 13 años; `> 13` lo excluye).",
+    "en": "A useful program does not always follow a single path: it needs to **make decisions** based on its input. Conditional statements (`if` / `else if` / `else`) make that possible.\n\n### Comparisons\nEvery comparison produces a boolean result (`true` or `false`):\n- `==` (equal to) and `!=` (not equal to)\n- `<` (less than) and `<=` (less than or equal to)\n- `>` (greater than) and `>=` (greater than or equal to)\n\n### Logical operators\nWhen a decision depends on more than one rule, we combine conditions:\n- **AND (`&&` in JavaScript/Rust, `and` in Python):** true only when **both** conditions hold.\n- **OR (`||` in JavaScript/Rust, `or` in Python):** true when **at least one** condition holds.\n- **NOT (`!` in JavaScript/Rust, `not` in Python):** flips a boolean value.\n\n### Branch order matters\nIn an `if / else if / else` chain, the program checks each branch from top to bottom and runs **only the first** branch that matches. Always check mandatory requirements first (such as having a ticket) and pay attention to exact boundaries (`>= 13` includes 13; `> 13` excludes it)."
+  },
+  "instructions": {
+    "es": "Recibirás 3 líneas por entrada estándar:\n1. `edad` (número entero)\n2. `conAdulto` (`true` o `false`)\n3. `tieneBoleto` (`true` o `false`)\n\nAplica estas reglas en orden estricto de prioridad e imprime exactamente el mensaje correspondiente:\n1. Si NO tiene boleto -> `DENEGADO: sin boleto`\n2. Si `edad >= 18` -> `PERMITIDO: entrada general`\n3. Si `edad >= 13` Y está acompañado por un adulto -> `PERMITIDO: con adulto`\n4. En cualquier otro caso -> `DENEGADO: edad insuficiente`",
+    "en": "You will receive 3 lines from standard input:\n1. `edad` (integer age)\n2. `conAdulto` (`true` or `false`)\n3. `tieneBoleto` (`true` or `false`)\n\nApply these rules in strict priority order and print the exact matching message:\n1. If the person does NOT have a ticket -> `DENEGADO: sin boleto`\n2. If `edad >= 18` -> `PERMITIDO: entrada general`\n3. If `edad >= 13` AND accompanied by an adult -> `PERMITIDO: con adulto`\n4. Otherwise -> `DENEGADO: edad insuficiente`"
+  },
+  "hints": [
+    {
+      "level": 1,
+      "text": {
+        "es": "Verifica `tieneBoleto` en el primer `if`: sin importar la edad ni si viene con un adulto, sin boleto siempre debe responder `DENEGADO: sin boleto`.",
+        "en": "Check `tieneBoleto` in the very first `if`: regardless of age or adult supervision, no ticket must always output `DENEGADO: sin boleto`."
+      }
+    },
+    {
+      "level": 2,
+      "text": {
+        "es": "Para la regla de acompañamiento, combina las dos condiciones con el operador lógico Y (`&&` o `and`) y usa `>= 13` para incluir exactamente los 13 años.",
+        "en": "For the adult-accompanied rule, combine both checks with logical AND (`&&` or `and`) and use `>= 13` so age 13 is included."
+      }
+    },
+    {
+      "level": 3,
+      "text": {
+        "es": "Usa una sola cadena `if / else if / else` (o `if / elif / else`) de 4 ramas para garantizar que se imprima exactamente un mensaje.",
+        "en": "Use a single 4-branch `if / else if / else` (or `if / elif / else`) chain so exactly one message is printed."
+      }
+    }
+  ],
+  "tags": ["condicionales", "logica-booleana", "if-else", "operadores"],
+  "testCases": [
+    {
+      "id": "tc-general-adult",
+      "name": {
+        "es": "Mayor de edad con boleto",
+        "en": "Adult with ticket"
+      },
+      "input": "20\nfalse\ntrue",
+      "expectedOutput": "PERMITIDO: entrada general",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-teen-with-adult",
+      "name": {
+        "es": "Adolescente acompañado con boleto",
+        "en": "Teenager with adult and ticket"
+      },
+      "input": "15\ntrue\ntrue",
+      "expectedOutput": "PERMITIDO: con adulto",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-teen-without-adult",
+      "name": {
+        "es": "Adolescente sin adulto",
+        "en": "Teenager without adult"
+      },
+      "input": "15\nfalse\ntrue",
+      "expectedOutput": "DENEGADO: edad insuficiente",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1
+    },
+    {
+      "id": "tc-adult-no-ticket",
+      "name": {
+        "es": "Prioridad: adulto sin boleto",
+        "en": "Priority: adult without ticket"
+      },
+      "input": "25\ntrue\nfalse",
+      "expectedOutput": "DENEGADO: sin boleto",
+      "comparison": "trimmed",
+      "hidden": false,
+      "weight": 1,
+      "hint": {
+        "es": "Verifica la condición de boleto antes que la edad.",
+        "en": "Check the ticket condition before checking age."
+      }
+    },
+    {
+      "id": "tc-child-with-adult-hidden",
+      "name": {
+        "es": "Menor de 13 años incluso con adulto",
+        "en": "Under 13 even with an adult"
+      },
+      "input": "12\ntrue\ntrue",
+      "expectedOutput": "DENEGADO: edad insuficiente",
+      "comparison": "trimmed",
+      "hidden": true,
+      "weight": 1
+    },
+    {
+      "id": "tc-boundary-13-hidden",
+      "name": {
+        "es": "Límite exacto de 13 años con adulto",
+        "en": "Exact boundary age 13 with adult"
+      },
+      "input": "13\ntrue\ntrue",
+      "expectedOutput": "PERMITIDO: con adulto",
+      "comparison": "trimmed",
+      "hidden": true,
+      "weight": 1,
+      "hint": {
+        "es": "Usa `>= 13` en lugar de `> 13` para incluir los 13 años exactos.",
+        "en": "Use `>= 13` instead of `> 13` to include age 13."
+      }
+    }
+  ],
+  "adapters": {
+    "javascript": {
+      "language": "javascript",
+      "packId": "pack-javascript",
+      "starter": "const lines = readInput().trim().split(/\\r?\\n/);\nconst edad = Number.parseInt(lines[0].trim(), 10);\nconst conAdulto = lines[1].trim() === \"true\";\nconst tieneBoleto = lines[2].trim() === \"true\";\n\n// Escribe aquí tu cadena if / else if / else\n",
+      "referenceSolution": "const lines = readInput().trim().split(/\\r?\\n/);\nconst edad = Number.parseInt(lines[0].trim(), 10);\nconst conAdulto = lines[1].trim() === \"true\";\nconst tieneBoleto = lines[2].trim() === \"true\";\n\nif (!tieneBoleto) {\n  console.log(\"DENEGADO: sin boleto\");\n} else if (edad >= 18) {\n  console.log(\"PERMITIDO: entrada general\");\n} else if (edad >= 13 && conAdulto) {\n  console.log(\"PERMITIDO: con adulto\");\n} else {\n  console.log(\"DENEGADO: edad insuficiente\");\n}\n",
+      "errorHints": [
+        {
+          "id": "js-single-equals-condition",
+          "pattern": "if\\s*\\([^)]*[^=!<>]=[^=]",
+          "target": "code",
+          "message": {
+            "es": "Usaste `=` (asignación) dentro de un `if`. Para comparar igualdad en JavaScript usa `===`.",
+            "en": "You used `=` (assignment) inside an `if`. To compare equality in JavaScript use `===`."
+          }
+        },
+        {
+          "id": "js-or-instead-and",
+          "pattern": "edad\\s*>=\\s*13\\s*\\|\\|",
+          "target": "code",
+          "message": {
+            "es": "Usaste `||` (O) en lugar de `&&` (Y). Con `||`, un menor de 13 años podría entrar solo por ir con un adulto.",
+            "en": "You used `||` (OR) instead of `&&` (AND). With `||`, someone under 13 would be allowed just for being with an adult."
+          }
+        }
+      ]
+    },
+    "python": {
+      "language": "python",
+      "packId": "pack-python",
+      "starter": "import sys\n\nlines = sys.stdin.read().strip().splitlines()\nedad = int(lines[0].strip())\ncon_adulto = lines[1].strip() == \"true\"\ntiene_boleto = lines[2].strip() == \"true\"\n\n# Escribe aquí tu cadena if / elif / else\n",
+      "referenceSolution": "import sys\n\nlines = sys.stdin.read().strip().splitlines()\nedad = int(lines[0].strip())\ncon_adulto = lines[1].strip() == \"true\"\ntiene_boleto = lines[2].strip() == \"true\"\n\nif not tiene_boleto:\n    print(\"DENEGADO: sin boleto\")\nelif edad >= 18:\n    print(\"PERMITIDO: entrada general\")\nelif edad >= 13 and con_adulto:\n    print(\"PERMITIDO: con adulto\")\nelse:\n    print(\"DENEGADO: edad insuficiente\")\n",
+      "errorHints": [
+        {
+          "id": "py-js-operators",
+          "pattern": "(&&|\\|\\|)",
+          "target": "code",
+          "message": {
+            "es": "En Python los operadores lógicos son las palabras `and`, `or` y `not` (no `&&`, `||` ni `!`).",
+            "en": "In Python, logical operators are the keywords `and`, `or`, and `not` (not `&&`, `||`, or `!`)."
+          }
+        },
+        {
+          "id": "py-else-if-syntax",
+          "pattern": "SyntaxError",
+          "target": "stderr",
+          "message": {
+            "es": "Revisa la sintaxis de Python: usa `elif` (en lugar de `else if`) y termina cada encabezado de condición con dos puntos `:`.",
+            "en": "Check your Python syntax: use `elif` (instead of `else if`) and end every condition header with a colon `:`."
+          }
+        }
+      ]
+    },
+    "rust": {
+      "language": "rust",
+      "packId": "pack-rust",
+      "starter": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let lines: Vec<&str> = raw.trim().lines().collect();\n    let edad: i32 = lines[0].trim().parse().expect(\"edad válida\");\n    let con_adulto = lines[1].trim() == \"true\";\n    let tiene_boleto = lines[2].trim() == \"true\";\n\n    // Escribe aquí tu cadena if / else if / else\n}\n",
+      "referenceSolution": "use std::io::{self, Read};\n\nfn main() {\n    let mut raw = String::new();\n    io::stdin().read_to_string(&mut raw).expect(\"stdin\");\n    let lines: Vec<&str> = raw.trim().lines().collect();\n    let edad: i32 = lines[0].trim().parse().expect(\"edad válida\");\n    let con_adulto = lines[1].trim() == \"true\";\n    let tiene_boleto = lines[2].trim() == \"true\";\n\n    if !tiene_boleto {\n        println!(\"DENEGADO: sin boleto\");\n    } else if edad >= 18 {\n        println!(\"PERMITIDO: entrada general\");\n    } else if edad >= 13 && con_adulto {\n        println!(\"PERMITIDO: con adulto\");\n    } else {\n        println!(\"DENEGADO: edad insuficiente\");\n    }\n}\n",
+      "errorHints": [
+        {
+          "id": "rs-non-bool-condition",
+          "pattern": "expected `bool`, found",
+          "target": "stderr",
+          "message": {
+            "es": "En Rust la condición de un `if` debe ser estrictamente un valor `bool` (`true` o `false`).",
+            "en": "In Rust, an `if` condition must strictly evaluate to a `bool` (`true` or `false`)."
+          }
+        },
+        {
+          "id": "rs-missing-braces",
+          "pattern": "expected `\\{`",
+          "target": "stderr",
+          "message": {
+            "es": "En Rust cada rama de `if` y `else` siempre requiere llaves `{ ... }`.",
+            "en": "In Rust every `if` and `else` branch must be wrapped in curly braces `{ ... }`."
+          }
+        }
+      ]
+    }
+  }
+}
