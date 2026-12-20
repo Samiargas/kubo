@@ -15,6 +15,10 @@ const withSerwist = withSerwistInit({
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
 };
 
 export default withSerwist(nextConfig);

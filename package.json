@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./src/lib/execution/__tests__/register-loader.mjs --test src/lib/execution/__tests__/execution-engine.test.ts src/lib/ai/__tests__/tutor.test.ts",
     "validate:content": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./src/lib/execution/__tests__/register-loader.mjs scripts/validate-content.ts"
   },
   "dependencies": {

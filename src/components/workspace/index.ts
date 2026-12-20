@@ -15,6 +15,12 @@ export {
 } from "./MobileBottomNav";
 export { MobileSymbolBar } from "./MobileSymbolBar";
 export { OutputPanel, type OutputSubTab } from "./OutputPanel";
+export {
+  EMPTY_TUTOR_SESSION,
+  TutorPanel,
+  type TutorChatMessage,
+  type TutorSessionState,
+} from "./TutorPanel";
 export { Utf8InspectorWidget } from "./Utf8InspectorWidget";
 export {
   CodeEditorSkeleton,

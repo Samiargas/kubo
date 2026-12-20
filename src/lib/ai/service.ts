@@ -1,0 +1,214 @@
+import { getUniversalLessonById } from "@/lib/content/universal-lessons";
+import {
+  type Locale,
+  TutorRequestSchema,
+  type UniversalLesson,
+} from "@/lib/contracts";
+import { buildLocalSocraticFallback } from "./fallback";
+import {
+  checkTutorInputLimits,
+  formatRateLimitMessage,
+  resolveServerTutorLimits,
+  type TutorCostLimits,
+  TutorRateLimiter,
+} from "./limits";
+import {
+  buildSocraticPrompt,
+  resolveAdapterLanguageFromPackId,
+  violatesSocraticNoSolutionGuard,
+} from "./prompt-builder";
+import { callTutorProvider } from "./provider";
+import type { TutorErrorBody, TutorResponse } from "./types";
+
+export interface HandleTutorRequestOptions {
+  clientKey?: string;
+  env?: Record<string, string | undefined>;
+  limits?: TutorCostLimits;
+  rateLimiter?: TutorRateLimiter;
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+  lessonLookup?: (lessonId: string) => UniversalLesson | null;
+}
+
+export interface HandledTutorResult {
+  httpStatus: number;
+  headers?: Record<string, string>;
+  body: TutorResponse | TutorErrorBody;
+}
+
+let sharedServerRateLimiter: TutorRateLimiter | null = null;
+
+export function getSharedServerTutorRateLimiter(
+  limits?: TutorCostLimits,
+): TutorRateLimiter {
+  if (!sharedServerRateLimiter) {
+    const resolved = limits ?? resolveServerTutorLimits();
+    sharedServerRateLimiter = new TutorRateLimiter({
+      rateLimitPerMinute: resolved.rateLimitPerMinute,
+      dailyFreeTierLimit: resolved.dailyFreeTierLimit,
+    });
+  }
+  return sharedServerRateLimiter;
+}
+
+function detectRequestedLocale(rawBody: unknown): Locale {
+  if (
+    rawBody &&
+    typeof rawBody === "object" &&
+    "locale" in rawBody &&
+    (rawBody as { locale?: unknown }).locale === "en"
+  ) {
+    return "en";
+  }
+  return "es";
+}
+
+/**
+ * Full server-side handler for `POST /api/tutor`:
+ * 1. Validates payload strictly against `TutorRequestSchema` (Zod).
+ * 2. Enforces cost-control input bounds (message length & code size).
+ * 3. Enforces per-minute and daily free-tier rate limits.
+ * 4. Calls configured server AI provider with timeout & max_tokens cap.
+ * 5. Falls back honestly (`mode: "provider_unavailable"`) with local Socratic
+ *    guidance when no API key is set, or the provider fails/times out/violates guardrails.
+ */
+export async function handleTutorRequest(
+  rawBody: unknown,
+  options: HandleTutorRequestOptions = {},
+): Promise<HandledTutorResult> {
+  const now = options.now ?? (() => new Date());
+
+  if (rawBody === null || typeof rawBody !== "object") {
+    return {
+      httpStatus: 400,
+      body: {
+        error: "Invalid JSON request body for /api/tutor.",
+        code: "invalid_json",
+      },
+    };
+  }
+
+  const parsed = TutorRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    const locale = detectRequestedLocale(rawBody);
+    return {
+      httpStatus: 400,
+      body: {
+        error:
+          locale === "es"
+            ? "La solicitud al tutor no cumple el formato esperado."
+            : "Tutor request payload failed validation.",
+        code: "validation_error",
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+    };
+  }
+
+  const request = parsed.data;
+  const limits = options.limits ?? resolveServerTutorLimits(options.env);
+
+  const inputLimitCheck = checkTutorInputLimits(request, limits);
+  if (!inputLimitCheck.ok) {
+    return {
+      httpStatus: 400,
+      body: {
+        error:
+          inputLimitCheck.reason ??
+          (request.locale === "es"
+            ? "La consulta supera los límites permitidos."
+            : "Request exceeds allowed tutor input limits."),
+        code: "input_limit_exceeded",
+      },
+    };
+  }
+
+  const rateLimiter =
+    options.rateLimiter ?? getSharedServerTutorRateLimiter(limits);
+  const clientKey = options.clientKey?.trim() || "anonymous";
+  const rateCheck = rateLimiter.consume(clientKey);
+  if (!rateCheck.allowed) {
+    const retrySeconds = Math.max(1, Math.ceil(rateCheck.retryAfterMs / 1_000));
+    return {
+      httpStatus: 429,
+      headers: {
+        "Retry-After": String(retrySeconds),
+      },
+      body: {
+        error: formatRateLimitMessage(rateCheck, request.locale),
+        code: "rate_limited",
+        retryAfterMs: rateCheck.retryAfterMs,
+        quota: rateCheck.quota,
+      },
+    };
+  }
+
+  const lookupLesson = options.lessonLookup ?? getUniversalLessonById;
+  const lesson = lookupLesson(request.lessonId);
+  const prompt = buildSocraticPrompt({ request, lesson, limits });
+
+  const providerOutcome = await callTutorProvider({
+    prompt,
+    maxOutputTokens: limits.maxOutputTokens,
+    timeoutMs: limits.providerTimeoutMs,
+    env: options.env,
+    fetchImpl: options.fetchImpl,
+  });
+
+  if (providerOutcome.ok) {
+    const adapterLang = resolveAdapterLanguageFromPackId(request.packId);
+    const referenceSolution =
+      lesson && adapterLang
+        ? lesson.adapters[adapterLang].referenceSolution
+        : undefined;
+
+    // Defense-in-depth: if model accidentally outputs a full solution, replace with Socratic fallback
+    if (
+      !violatesSocraticNoSolutionGuard(providerOutcome.text, referenceSolution)
+    ) {
+      return {
+        httpStatus: 200,
+        body: {
+          message: providerOutcome.text,
+          hintLevelUsed: request.hintLevel,
+          mode: "ai_provider",
+          provider: providerOutcome.provider,
+          truncatedCode: prompt.truncatedCode,
+          quota: rateCheck.quota,
+          generatedAt: now().toISOString(),
+        },
+      };
+    }
+
+    const guardedFallback = buildLocalSocraticFallback({
+      request,
+      lesson,
+      deliveryMode: "provider_unavailable",
+      fallbackReason: "provider_error",
+      truncatedCode: prompt.truncatedCode,
+      quota: rateCheck.quota,
+      now,
+    });
+    return {
+      httpStatus: 200,
+      body: guardedFallback,
+    };
+  }
+
+  const fallbackResponse = buildLocalSocraticFallback({
+    request,
+    lesson,
+    deliveryMode: "provider_unavailable",
+    fallbackReason: providerOutcome.reason,
+    truncatedCode: prompt.truncatedCode,
+    quota: rateCheck.quota,
+    now,
+  });
+
+  return {
+    httpStatus: 200,
+    body: fallbackResponse,
+  };
+}

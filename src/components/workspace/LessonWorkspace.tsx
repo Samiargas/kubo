@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  Bot,
   Check,
   Code2,
   Database,
@@ -55,6 +56,11 @@ import {
 import { MobileSymbolBar } from "./MobileSymbolBar";
 import { OutputPanel, type OutputSubTab } from "./OutputPanel";
 import {
+  EMPTY_TUTOR_SESSION,
+  TutorPanel,
+  type TutorSessionState,
+} from "./TutorPanel";
+import {
   CodeEditorSkeleton,
   InteractiveWidgetSkeleton,
   OutputPanelSkeleton,
@@ -68,7 +74,8 @@ const DynamicCodeEditor = dynamic(
   },
 );
 
-type MobileTab = "learn" | "code" | "output";
+type MobileTab = "learn" | "code" | "output" | "tutor";
+type DesktopLeftTab = "lesson" | "tutor";
 type SaveState = "idle" | "saving" | "saved";
 
 interface LessonWorkspaceProps {
@@ -132,6 +139,10 @@ export function LessonWorkspace({
   // Navigation & layout state
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>("learn");
+  const [desktopLeftTab, setDesktopLeftTab] =
+    useState<DesktopLeftTab>("lesson");
+  const [tutorSession, setTutorSession] =
+    useState<TutorSessionState>(EMPTY_TUTOR_SESSION);
   const [mobileNavSection, setMobileNavSection] =
     useState<MobileNavSection>("practica");
   const [outputSubTab, setOutputSubTab] = useState<OutputSubTab>("tests");
@@ -642,6 +653,19 @@ export function LessonWorkspace({
     />
   );
 
+  const tutorPanelContent = (
+    <TutorPanel
+      lesson={lesson}
+      packId={activeAdapter.packId}
+      language={selectedLanguage}
+      locale={locale}
+      userCode={activeCode}
+      lastExecution={execution}
+      session={tutorSession}
+      onUpdateSession={setTutorSession}
+    />
+  );
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg-primary text-text-primary">
       {/* Skip link for WCAG AA keyboard navigation */}
@@ -829,7 +853,7 @@ export function LessonWorkspace({
         </div>
       )}
 
-      {/* Mobile clean top tabs: Aprender | Código | Salida (< lg) */}
+      {/* Mobile clean top tabs: Aprender | Código | Salida | Tutor (< lg, fits from 360px) */}
       <div
         role="tablist"
         aria-label={
@@ -837,7 +861,7 @@ export function LessonWorkspace({
             ? "Secciones del espacio de práctica"
             : "Workspace sections"
         }
-        className="grid shrink-0 grid-cols-3 border-b border-border-subtle bg-bg-surface lg:hidden"
+        className="grid shrink-0 grid-cols-4 border-b border-border-subtle bg-bg-surface lg:hidden"
       >
         {(
           [
@@ -856,20 +880,27 @@ export function LessonWorkspace({
               label: locale === "es" ? "Salida" : "Output",
               Icon: Terminal,
             },
+            {
+              id: "tutor" as const,
+              label: "Tutor",
+              Icon: Bot,
+            },
           ] as const
         ).map(({ id, label, Icon }) => {
           const selected = mobileTab === id;
           return (
             <button
               key={id}
+              id={`mobile-tab-${id}`}
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls={`mobile-panel-${id}`}
               onClick={() => {
                 setMobileNavSection("practica");
                 setMobileTab(id);
               }}
-              className={`inline-flex h-11 items-center justify-center gap-1.5 border-b-2 px-2 text-xs font-semibold transition-colors ${
+              className={`inline-flex h-11 min-w-0 items-center justify-center gap-1 border-b-2 px-1 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2 sm:text-xs ${
                 selected
                   ? "border-accent text-accent"
                   : "border-transparent text-text-secondary hover:text-text-primary"
@@ -919,18 +950,83 @@ export function LessonWorkspace({
             ref={desktopContainerRef}
             className="flex h-full min-h-0"
           >
-            {/* Left pane: Lesson, interactive widget, instructions, hints */}
+            {/* Left pane: Lesson or Socratic Tutor tabs */}
             <div
               style={{ width: `${leftPanePercent}%` }}
-              className="h-full min-w-[280px] overflow-hidden"
+              className="flex h-full min-w-[280px] flex-col overflow-hidden"
             >
-              <LessonPanel
-                lesson={lesson}
-                locale={locale}
-                isCompleted={isLessonCompleted}
-                previousLesson={previousLesson}
-                nextLesson={nextLesson}
-              />
+              <div
+                role="tablist"
+                aria-label={
+                  locale === "es"
+                    ? "Panel izquierdo: lección o tutor socrático"
+                    : "Left pane: lesson or Socratic tutor"
+                }
+                className="grid shrink-0 grid-cols-2 border-b border-border-subtle bg-bg-surface"
+              >
+                <button
+                  id="desktop-tab-lesson"
+                  type="button"
+                  role="tab"
+                  aria-selected={desktopLeftTab === "lesson"}
+                  aria-controls="desktop-panel-lesson"
+                  onClick={() => setDesktopLeftTab("lesson")}
+                  className={`inline-flex h-10 items-center justify-center gap-1.5 border-b-2 px-3 text-xs font-semibold transition-colors ${
+                    desktopLeftTab === "lesson"
+                      ? "border-accent text-accent"
+                      : "border-transparent text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{locale === "es" ? "Lección" : "Lesson"}</span>
+                </button>
+                <button
+                  id="desktop-tab-tutor"
+                  type="button"
+                  role="tab"
+                  aria-selected={desktopLeftTab === "tutor"}
+                  aria-controls="desktop-panel-tutor"
+                  onClick={() => setDesktopLeftTab("tutor")}
+                  className={`inline-flex h-10 items-center justify-center gap-1.5 border-b-2 px-3 text-xs font-semibold transition-colors ${
+                    desktopLeftTab === "tutor"
+                      ? "border-accent text-accent"
+                      : "border-transparent text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <Bot className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {locale === "es" ? "Tutor socrático" : "Socratic tutor"}
+                  </span>
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-hidden">
+                {desktopLeftTab === "lesson" ? (
+                  <div
+                    id="desktop-panel-lesson"
+                    role="tabpanel"
+                    aria-labelledby="desktop-tab-lesson"
+                    className="h-full overflow-hidden"
+                  >
+                    <LessonPanel
+                      lesson={lesson}
+                      locale={locale}
+                      isCompleted={isLessonCompleted}
+                      previousLesson={previousLesson}
+                      nextLesson={nextLesson}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    id="desktop-panel-tutor"
+                    role="tabpanel"
+                    aria-labelledby="desktop-tab-tutor"
+                    className="h-full overflow-hidden"
+                  >
+                    {tutorPanelContent}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Resizable horizontal separator */}
@@ -1002,7 +1098,12 @@ export function LessonWorkspace({
             }`}
           >
             {mobileTab === "learn" && (
-              <div role="tabpanel" className="min-h-0 flex-1 overflow-hidden">
+              <div
+                id="mobile-panel-learn"
+                role="tabpanel"
+                aria-labelledby="mobile-tab-learn"
+                className="min-h-0 flex-1 overflow-hidden"
+              >
                 <LessonPanel
                   lesson={lesson}
                   locale={locale}
@@ -1014,14 +1115,35 @@ export function LessonWorkspace({
             )}
 
             {mobileTab === "code" && (
-              <div role="tabpanel" className="min-h-0 flex-1 overflow-hidden">
+              <div
+                id="mobile-panel-code"
+                role="tabpanel"
+                aria-labelledby="mobile-tab-code"
+                className="min-h-0 flex-1 overflow-hidden"
+              >
                 {editorPanelContent}
               </div>
             )}
 
             {mobileTab === "output" && (
-              <div role="tabpanel" className="min-h-0 flex-1 overflow-hidden">
+              <div
+                id="mobile-panel-output"
+                role="tabpanel"
+                aria-labelledby="mobile-tab-output"
+                className="min-h-0 flex-1 overflow-hidden"
+              >
                 {outputPanelContent}
+              </div>
+            )}
+
+            {mobileTab === "tutor" && (
+              <div
+                id="mobile-panel-tutor"
+                role="tabpanel"
+                aria-labelledby="mobile-tab-tutor"
+                className="min-h-0 flex-1 overflow-hidden"
+              >
+                {tutorPanelContent}
               </div>
             )}
           </div>
