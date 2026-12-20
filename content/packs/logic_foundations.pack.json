@@ -1,0 +1,50 @@
+{
+  "$schema": "./language_pack.schema.json",
+  "id": "pack-logic-foundations",
+  "slug": "logic-foundations",
+  "version": "1.0.0",
+  "language_id": "logic_foundations",
+  "runtime": "browser-worker",
+  "runner": "logic_only",
+  "status": "logic_only",
+  "file_extension": ".txt",
+  "heavy_toolchain": false,
+  "name": {
+    "es": "Fundamentos de Lógica",
+    "en": "Logic Foundations"
+  },
+  "description": {
+    "es": "Ejercicios conceptuales, pseudocódigo y trazado mental sin compilador ni ejecución de binario.",
+    "en": "Conceptual exercises, pseudocode, and dry-run tracing without code runtime execution."
+  },
+  "honest_metadata": {
+    "wave": 1,
+    "ready_for_execution": false,
+    "offline_capable": true,
+    "requires_initial_download": false,
+    "initial_download_mb": 0,
+    "status_label": {
+      "es": "Solo lógica (sin ejecución)",
+      "en": "Logic only (no runtime)"
+    },
+    "notice": {
+      "es": "Este paquete evalúa razonamiento lógico y pseudocódigo sin ejecutar un runtime de programación.",
+      "en": "This pack evaluates logical reasoning and pseudocode without running a programming runtime."
+    }
+  },
+  "limits": {
+    "compile_timeout_ms": 5000,
+    "timeout_ms": 2000,
+    "memory_mb": 128,
+    "cpu_quota": 0.5,
+    "pids_limit": 32,
+    "disk_tmp_mb": 16,
+    "source_max_kb": 16,
+    "stdout_max_kb": 64,
+    "stderr_max_kb": 64,
+    "network": "disabled",
+    "rate_limit_per_min": 20,
+    "daily_runs_free_tier": 500
+  },
+  "lesson_ids": []
+}

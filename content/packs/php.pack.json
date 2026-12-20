@@ -1,0 +1,50 @@
+{
+  "$schema": "./language_pack.schema.json",
+  "id": "pack-php",
+  "slug": "php",
+  "version": "1.0.0",
+  "language_id": "php",
+  "runtime": "remote-sandbox",
+  "runner": "remote_json_stdio_v1",
+  "status": "server_sandbox",
+  "file_extension": ".php",
+  "heavy_toolchain": false,
+  "name": {
+    "es": "PHP",
+    "en": "PHP"
+  },
+  "description": {
+    "es": "Ejecución PHP CLI aislada en sandbox remoto vía contrato json_stdio_v1.",
+    "en": "Isolated PHP CLI execution in a remote sandbox via the json_stdio_v1 contract."
+  },
+  "honest_metadata": {
+    "wave": 3,
+    "ready_for_execution": false,
+    "offline_capable": false,
+    "requires_initial_download": false,
+    "initial_download_mb": null,
+    "status_label": {
+      "es": "Sandbox en servidor",
+      "en": "Server sandbox"
+    },
+    "notice": {
+      "es": "Requiere conexión a un runner remoto aislado (/api/execute, protocolo json_stdio_v1). Sin runner conectado actualmente.",
+      "en": "Requires a connected remote isolated runner (/api/execute, json_stdio_v1 protocol). No remote runner is currently connected."
+    }
+  },
+  "limits": {
+    "compile_timeout_ms": 5000,
+    "timeout_ms": 3000,
+    "memory_mb": 192,
+    "cpu_quota": 0.5,
+    "pids_limit": 32,
+    "disk_tmp_mb": 32,
+    "source_max_kb": 48,
+    "stdout_max_kb": 128,
+    "stderr_max_kb": 128,
+    "network": "disabled",
+    "rate_limit_per_min": 15,
+    "daily_runs_free_tier": 50
+  },
+  "lesson_ids": []
+}

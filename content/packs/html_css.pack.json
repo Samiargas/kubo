@@ -1,0 +1,50 @@
+{
+  "$schema": "./language_pack.schema.json",
+  "id": "pack-html-css",
+  "slug": "html-css",
+  "version": "1.0.0",
+  "language_id": "html_css",
+  "runtime": "browser-worker",
+  "runner": "html_css_iframe",
+  "status": "local_instant",
+  "file_extension": ".html",
+  "heavy_toolchain": false,
+  "name": {
+    "es": "HTML y CSS",
+    "en": "HTML & CSS"
+  },
+  "description": {
+    "es": "Vista previa local segura renderizada en un iframe sandbox sin allow-same-origin ni acceso a red.",
+    "en": "Safe local preview rendered inside a sandboxed iframe without allow-same-origin or network access."
+  },
+  "honest_metadata": {
+    "wave": 1,
+    "ready_for_execution": true,
+    "offline_capable": true,
+    "requires_initial_download": false,
+    "initial_download_mb": 0,
+    "status_label": {
+      "es": "Local instantáneo",
+      "en": "Local instant"
+    },
+    "notice": {
+      "es": "Vista previa instantánea en iframe aislado con sandbox=\"allow-scripts\" (sin allow-same-origin) y CSP sin red.",
+      "en": "Instant preview in an isolated iframe with sandbox=\"allow-scripts\" (no allow-same-origin) and network-blocked CSP."
+    }
+  },
+  "limits": {
+    "compile_timeout_ms": 5000,
+    "timeout_ms": 2000,
+    "memory_mb": 128,
+    "cpu_quota": 0.5,
+    "pids_limit": 32,
+    "disk_tmp_mb": 16,
+    "source_max_kb": 64,
+    "stdout_max_kb": 64,
+    "stderr_max_kb": 64,
+    "network": "disabled",
+    "rate_limit_per_min": 20,
+    "daily_runs_free_tier": 500
+  },
+  "lesson_ids": []
+}

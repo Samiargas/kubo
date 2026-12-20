@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codelearn.pwa/schemas/language_pack.schema.json",
+  "title": "CodeLearn Declarative Language Pack",
+  "description": "Schema for declarative language packs with honest execution status metadata and deterministic resource limits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "id",
+    "slug",
+    "version",
+    "language_id",
+    "runtime",
+    "runner",
+    "status",
+    "file_extension",
+    "heavy_toolchain",
+    "name",
+    "description",
+    "honest_metadata",
+    "limits",
+    "lesson_ids"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$"
+    },
+    "language_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "runtime": {
+      "type": "string",
+      "enum": [
+        "browser-worker",
+        "pyodide-wasm",
+        "wasm-sandbox",
+        "remote-sandbox"
+      ]
+    },
+    "runner": {
+      "type": "string",
+      "enum": [
+        "js_worker",
+        "html_css_iframe",
+        "pyodide_lazy",
+        "sqlite_wasm",
+        "remote_json_stdio_v1",
+        "logic_only"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "local_instant",
+        "local_on_demand",
+        "server_sandbox",
+        "logic_only"
+      ],
+      "description": "Honest execution availability classification for this language pack."
+    },
+    "file_extension": {
+      "type": "string",
+      "pattern": "^\\.[a-z0-9]+$"
+    },
+    "heavy_toolchain": {
+      "type": "boolean",
+      "description": "True only for heavy compiler/VM toolchains that require memory_mb up to 512."
+    },
+    "name": {
+      "$ref": "#/$defs/localizedText"
+    },
+    "description": {
+      "$ref": "#/$defs/localizedText"
+    },
+    "honest_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wave",
+        "ready_for_execution",
+        "offline_capable",
+        "requires_initial_download",
+        "initial_download_mb",
+        "status_label",
+        "notice"
+      ],
+      "properties": {
+        "wave": {
+          "type": "integer",
+          "enum": [1, 2, 3]
+        },
+        "ready_for_execution": {
+          "type": "boolean"
+        },
+        "offline_capable": {
+          "type": "boolean"
+        },
+        "requires_initial_download": {
+          "type": "boolean"
+        },
+        "initial_download_mb": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "status_label": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "notice": {
+          "$ref": "#/$defs/localizedText"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compile_timeout_ms",
+        "timeout_ms",
+        "memory_mb",
+        "cpu_quota",
+        "pids_limit",
+        "disk_tmp_mb",
+        "source_max_kb",
+        "stdout_max_kb",
+        "stderr_max_kb",
+        "network",
+        "rate_limit_per_min",
+        "daily_runs_free_tier"
+      ],
+      "properties": {
+        "compile_timeout_ms": {
+          "type": "integer",
+          "minimum": 5000,
+          "maximum": 10000
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 5000
+        },
+        "memory_mb": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 512
+        },
+        "cpu_quota": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1
+        },
+        "pids_limit": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 64
+        },
+        "disk_tmp_mb": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 64
+        },
+        "source_max_kb": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 64
+        },
+        "stdout_max_kb": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 256
+        },
+        "stderr_max_kb": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 256
+        },
+        "network": {
+          "const": "disabled"
+        },
+        "rate_limit_per_min": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 20
+        },
+        "daily_runs_free_tier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "lesson_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "heavy_toolchain": { "const": true }
+        },
+        "required": ["heavy_toolchain"]
+      },
+      "then": {
+        "properties": {
+          "limits": {
+            "properties": {
+              "memory_mb": { "minimum": 128, "maximum": 512 }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "limits": {
+            "properties": {
+              "memory_mb": { "minimum": 128, "maximum": 256 }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "localizedText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["es", "en"],
+      "properties": {
+        "es": { "type": "string", "minLength": 1 },
+        "en": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

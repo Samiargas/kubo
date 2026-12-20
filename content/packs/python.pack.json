@@ -1,0 +1,50 @@
+{
+  "$schema": "./language_pack.schema.json",
+  "id": "pack-python",
+  "slug": "python",
+  "version": "1.0.0",
+  "language_id": "python",
+  "runtime": "pyodide-wasm",
+  "runner": "pyodide_lazy",
+  "status": "local_on_demand",
+  "file_extension": ".py",
+  "heavy_toolchain": false,
+  "name": {
+    "es": "Python (Pyodide)",
+    "en": "Python (Pyodide)"
+  },
+  "description": {
+    "es": "Entorno Python en WebAssembly con carga diferida bajo demanda en el navegador.",
+    "en": "WebAssembly Python environment with on-demand lazy loading in the browser."
+  },
+  "honest_metadata": {
+    "wave": 2,
+    "ready_for_execution": false,
+    "offline_capable": true,
+    "requires_initial_download": true,
+    "initial_download_mb": 14,
+    "status_label": {
+      "es": "Local bajo demanda (~14 MB)",
+      "en": "Local on demand (~14 MB)"
+    },
+    "notice": {
+      "es": "Interfaz lista para carga diferida de Pyodide (~14 MB en la primera descarga). Aún no conectado en Oleada 1.",
+      "en": "Interface ready for lazy-loaded Pyodide (~14 MB initial download). Not yet connected in Wave 1."
+    }
+  },
+  "limits": {
+    "compile_timeout_ms": 8000,
+    "timeout_ms": 4000,
+    "memory_mb": 256,
+    "cpu_quota": 0.75,
+    "pids_limit": 32,
+    "disk_tmp_mb": 32,
+    "source_max_kb": 32,
+    "stdout_max_kb": 128,
+    "stderr_max_kb": 128,
+    "network": "disabled",
+    "rate_limit_per_min": 15,
+    "daily_runs_free_tier": 300
+  },
+  "lesson_ids": []
+}

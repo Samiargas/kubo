@@ -25,15 +25,28 @@
 - `src/app/sw.ts`: Service Worker con Serwist (`defaultCache` y fallback de navegación hacia `/offline`).
 - `src/app/page.tsx`: Pantalla base de confirmación del entorno (sin vistas de lecciones ni tutor).
 - `src/app/offline/page.tsx` y `src/app/offline/OfflineRetryButton.tsx`: Página de respaldo sin conexión.
+- `src/app/api/execute/route.ts`: Endpoint `/api/execute` con contrato `json_stdio_v1` (delega a `handleJsonStdioV1Execute`; responde con estado claro `runner_unavailable` cuando no hay runner remoto conectado).
 - `public/icons/`: Iconos PNG generados (`icon-192x192.png`, `icon-512x512.png`, `icon-maskable-512x512.png`, `apple-touch-icon.png`).
 
 ## Núcleo y capas (`src/lib/`, `src/components/`, `content/`, `scripts/`)
 - `src/lib/contracts.ts`: Esquemas Zod y tipos TypeScript (`ExecutionLimits`, `LanguagePack`, `Lesson`, `TestCase`, `ExecutionResult`, `TutorRequest` y contratos de almacenamiento).
 - `src/lib/theme.ts`: Constantes `THEME_COLORS` y sincronización cliente de `data-theme`, `data-font-size` y `<meta name="theme-color">`.
 - `src/lib/storage/`: Capa IndexedDB con `idb` y `ProgressRepository` desacoplado (`repository.ts`, `db.ts`, `indexeddb-progress-repository.ts`, `memory-progress-repository.ts`, `index.ts`).
-- `src/lib/execution/index.ts`: Carpeta base y contrato `CodeRunner` reservado para fases futuras.
+- `src/lib/execution/`: Motor extensible de ejecución segura:
+  - `pack-schema.ts` y `registry.ts`: Esquemas Zod y registro `LanguagePackRegistry` para los paquetes declarativos con metadatos honestos (`local_instant`, `local_on_demand`, `server_sandbox`, `logic_only`) y límites estrictos por paquete.
+  - `guards.ts`: Validación previa de `source_max_kb`, truncamiento seguro UTF-8 de `stdout`/`stderr` con aviso legible y evaluación de `TestCase`.
+  - `cache.ts`: Caché LRU/TTL por hash SHA-256 de `{ language_id, version, code, lesson_id }`.
+  - `rate-limiter.ts`: Control local de *rate limit* por ventana de 1 minuto (`rate_limit_per_min`) y cuota diaria (`daily_runs_free_tier`).
+  - `runners/javascript-worker-runner.ts`: Ejecutor Oleada 1 en Web Worker aislado (`console.log`, bloqueo de red, validación `source_max_kb`, truncamiento y terminación de bucles infinitos con `worker.terminate()` al superar `timeout_ms`).
+  - `runners/html-css-preview.ts`: Utilidad de vista previa segura para `<iframe sandbox="allow-scripts">` (sin `allow-same-origin`) con CSP sin red.
+  - `runners/python-pyodide-runner.ts`: Interfaz con carga diferida/honesta para Pyodide (~14 MB, consentimiento y progreso).
+  - `runners/sql-wasm-runner.ts`: Interfaz preparada para SQLite/WASM en memoria y política de sandbox SQL.
+  - `runners/logic-only-runner.ts`: Adaptador honesto para paquetes `logic_only`.
+  - `remote-sandbox.ts`: Contrato `json_stdio_v1`, manejador `/api/execute` y `RemoteSandboxRunner` para `rust`, `go`, `c`, `cpp`, `java`, `csharp`, `kotlin`, `swift`, `php` y `ruby`.
+  - `engine.ts`, `types.ts` e `index.ts`: Orquestador `ExecutionEngine` y exportaciones públicas (mantiene compatibilidad con `CodeRunner`).
+  - `__tests__/execution-engine.test.ts`: Pruebas unitarias de timeout/terminación, truncamiento, caché por hash, rate limit, registro y contratos diferidos.
 - `src/lib/ai/index.ts`: Carpeta base y contrato `TutorClient` reservado para fases futuras.
 - `src/components/workspace/index.ts`: Carpeta base reservada para componentes del espacio de aprendizaje.
 - `content/universal/`: Contenido pedagógico transversal (reservado).
-- `content/packs/`: Paquetes de lenguaje (reservado).
+- `content/packs/`: Esquema JSON (`language_pack.schema.json`) y 15 paquetes declarativos (`javascript`, `html_css`, `logic_foundations`, `python`, `sql`, `rust`, `go`, `c`, `cpp`, `java`, `csharp`, `kotlin`, `swift`, `php`, `ruby`).
 - `scripts/generate-icons.mjs`: Script generador determinista de iconos PNG estándar y `maskable`.

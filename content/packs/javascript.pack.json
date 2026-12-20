@@ -1,0 +1,50 @@
+{
+  "$schema": "./language_pack.schema.json",
+  "id": "pack-javascript",
+  "slug": "javascript",
+  "version": "1.0.0",
+  "language_id": "javascript",
+  "runtime": "browser-worker",
+  "runner": "js_worker",
+  "status": "local_instant",
+  "file_extension": ".js",
+  "heavy_toolchain": false,
+  "name": {
+    "es": "JavaScript",
+    "en": "JavaScript"
+  },
+  "description": {
+    "es": "Ejecución instantánea y aislada en el navegador mediante Web Worker sin acceso a red.",
+    "en": "Instant, isolated in-browser execution via a network-disabled Web Worker."
+  },
+  "honest_metadata": {
+    "wave": 1,
+    "ready_for_execution": true,
+    "offline_capable": true,
+    "requires_initial_download": false,
+    "initial_download_mb": 0,
+    "status_label": {
+      "es": "Local instantáneo",
+      "en": "Local instant"
+    },
+    "notice": {
+      "es": "Se ejecuta al instante en tu navegador dentro de un Web Worker aislado, incluso sin conexión.",
+      "en": "Runs instantly in your browser inside an isolated Web Worker, including offline."
+    }
+  },
+  "limits": {
+    "compile_timeout_ms": 5000,
+    "timeout_ms": 3000,
+    "memory_mb": 128,
+    "cpu_quota": 0.5,
+    "pids_limit": 32,
+    "disk_tmp_mb": 16,
+    "source_max_kb": 32,
+    "stdout_max_kb": 64,
+    "stderr_max_kb": 64,
+    "network": "disabled",
+    "rate_limit_per_min": 20,
+    "daily_runs_free_tier": 500
+  },
+  "lesson_ids": []
+}
