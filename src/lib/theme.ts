@@ -1,0 +1,57 @@
+export type ThemePreference = "light" | "dark" | "system";
+export type ResolvedTheme = "light" | "dark";
+export type FontSizePreference = "sm" | "md" | "lg" | "xl";
+
+export const THEME_COLORS: Readonly<Record<ResolvedTheme, string>> = {
+  light: "#f8fafc",
+  dark: "#0b1120",
+};
+
+export function resolveTheme(
+  preference: ThemePreference,
+  prefersDark: boolean,
+): ResolvedTheme {
+  if (preference === "system") {
+    return prefersDark ? "dark" : "light";
+  }
+  return preference;
+}
+
+/**
+ * Synchronizes the document root theme attributes and `<meta name="theme-color">`
+ * tags with the resolved color scheme on the client.
+ */
+export function applyThemeToDocument(
+  preference: ThemePreference,
+  fontSize?: FontSizePreference,
+): ResolvedTheme {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return preference === "dark" ? "dark" : "light";
+  }
+
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const resolved = resolveTheme(preference, prefersDark);
+  const root = document.documentElement;
+
+  root.dataset.theme = resolved;
+  root.dataset.themePreference = preference;
+  root.style.colorScheme = resolved;
+
+  if (fontSize) {
+    root.dataset.fontSize = fontSize;
+  }
+
+  const themeColor = THEME_COLORS[resolved];
+  let meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"][data-dynamic="true"]',
+  );
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.dataset.dynamic = "true";
+    document.head.appendChild(meta);
+  }
+  meta.content = themeColor;
+
+  return resolved;
+}
