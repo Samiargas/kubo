@@ -42,6 +42,27 @@ export function applyThemeToDocument(
   }
 
   const themeColor = THEME_COLORS[resolved];
+
+  // Synchronize Next.js static media-scoped theme-color tags so explicit
+  // light/dark overrides take precedence over OS prefers-color-scheme.
+  const staticMetas = document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]:not([data-dynamic="true"])',
+  );
+  staticMetas.forEach((tag) => {
+    if (preference === "system") {
+      const media = tag.getAttribute("media") ?? "";
+      if (media.includes("dark")) {
+        tag.content = THEME_COLORS.dark;
+      } else if (media.includes("light")) {
+        tag.content = THEME_COLORS.light;
+      } else {
+        tag.content = themeColor;
+      }
+    } else {
+      tag.content = themeColor;
+    }
+  });
+
   let meta = document.querySelector<HTMLMetaElement>(
     'meta[name="theme-color"][data-dynamic="true"]',
   );

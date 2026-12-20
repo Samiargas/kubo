@@ -15,11 +15,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import type {
-  FontSizePreference,
-  Locale,
-  UniversalAdapterLanguage,
-} from "@/lib/contracts";
+import type { FontSizePreference, Locale } from "@/lib/contracts";
 
 export interface CodeEditorHandle {
   insertText: (text: string) => void;
@@ -31,7 +27,7 @@ export interface CodeEditorHandle {
 
 export interface CodeEditorProps {
   value: string;
-  language: UniversalAdapterLanguage;
+  language: string;
   fontSize: FontSizePreference;
   locale: Locale;
   readOnly?: boolean;
@@ -102,14 +98,32 @@ function buildCssVarEditorTheme(fontSizePx: string): Extension {
   });
 }
 
-function getLanguageExtension(language: UniversalAdapterLanguage): Extension {
+function getLanguageExtension(language: string): Extension[] {
   switch (language) {
     case "javascript":
-      return javascript({ jsx: false, typescript: false });
+      return [javascript({ jsx: false, typescript: false })];
     case "python":
-      return python();
+      return [python()];
     case "rust":
-      return rust();
+      return [rust()];
+    default:
+      return [];
+  }
+}
+
+function getTabSizeForLanguage(language: string): number {
+  switch (language) {
+    case "python":
+    case "rust":
+    case "java":
+    case "csharp":
+    case "go":
+    case "c":
+    case "cpp":
+    case "php":
+      return 4;
+    default:
+      return 2;
   }
 }
 
@@ -151,8 +165,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
       insertIndent(spaces?: number) {
         const view = cmRef.current?.view;
         if (!view || readOnly) return;
-        const indentSize =
-          spaces ?? (language === "python" || language === "rust" ? 4 : 2);
+        const indentSize = spaces ?? getTabSizeForLanguage(language);
         const indentStr = " ".repeat(indentSize);
         const { from, to } = view.state.selection.main;
         view.dispatch({
@@ -179,7 +192,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     const extensions = useMemo<Extension[]>(() => {
       const fontSizePx = FONT_SIZE_PX[fontSize];
       return [
-        getLanguageExtension(language),
+        ...getLanguageExtension(language),
         buildCssVarEditorTheme(fontSizePx),
         syntaxHighlighting(codeLearnHighlightStyle),
         EditorView.lineWrapping,
@@ -232,7 +245,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             foldKeymap: false,
             completionKeymap: false,
             lintKeymap: false,
-            tabSize: language === "python" || language === "rust" ? 4 : 2,
+            tabSize: getTabSizeForLanguage(language),
           }}
         />
       </div>

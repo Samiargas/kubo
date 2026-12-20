@@ -4,6 +4,15 @@ import { InMemoryProgressRepository } from "./memory-progress-repository";
 import type { ProgressRepository } from "./repository";
 
 export {
+  exportRepositoryBackup,
+  importRepositoryBackup,
+  LOCAL_BACKUP_SCHEMA_VERSION,
+  LocalBackupPayloadSchema,
+  MAX_BACKUP_BYTES,
+  resetLearningProgress,
+  type LocalBackupPayload,
+} from "./backup";
+export {
   CODELEARN_DB_NAME,
   CODELEARN_DB_VERSION,
   isIndexedDBSupported,
@@ -18,6 +27,19 @@ export {
   type SaveOptions,
   type UserPreferencesPatch,
 } from "./repository";
+export {
+  calculateLocalActivityStats,
+  extractBaseLessonIdFromDraft,
+  getLessonDisplayStatus,
+  isSandboxDraftKey,
+  makeSandboxDraftKey,
+  resolveContinueLesson,
+  SANDBOX_DRAFT_PREFIX,
+  toLocalDateKey,
+  type ContinueLessonTarget,
+  type LocalActivityDayBucket,
+  type LocalActivityStats,
+} from "./stats";
 
 let defaultRepository: ProgressRepository | null = null;
 

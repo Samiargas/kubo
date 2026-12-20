@@ -28,11 +28,15 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  MAIN_NAV_ITEMS,
+  OfflineBanner,
+  useAppPreferences,
+} from "@/components/shell";
 import type {
   ExecutionResult,
   FontSizePreference,
   LessonProgress,
-  Locale,
   LocalizedText,
   ThemePreference,
   UniversalAdapterLanguage,
@@ -43,16 +47,12 @@ import {
   type LanguagePackManifest,
 } from "@/lib/execution";
 import { getProgressRepository } from "@/lib/storage";
-import { applyThemeToDocument } from "@/lib/theme";
 import { matchLocalErrorHints } from "@/lib/workspace/error-hints";
 import { executeUniversalLesson } from "@/lib/workspace/lesson-runner";
 import type { CodeEditorHandle } from "./CodeEditor";
 import { LanguageSelector } from "./LanguageSelector";
 import { LessonPanel } from "./LessonPanel";
-import {
-  MobileBottomNav,
-  type MobileNavSection,
-} from "./MobileBottomNav";
+import { MobileBottomNav } from "./MobileBottomNav";
 import { MobileSymbolBar } from "./MobileSymbolBar";
 import { OutputPanel, type OutputSubTab } from "./OutputPanel";
 import {
@@ -94,14 +94,14 @@ function draftKey(lessonId: string, language: UniversalAdapterLanguage): string 
 
 export function LessonWorkspace({
   lesson,
-  allLessons,
   previousLesson,
   nextLesson,
 }: LessonWorkspaceProps) {
-  // User preferences persisted via ProgressRepository
-  const [locale, setLocale] = useState<Locale>(lesson.defaultLocale);
-  const [theme, setTheme] = useState<ThemePreference>("system");
-  const [fontSize, setFontSize] = useState<FontSizePreference>("md");
+  // User preferences persisted globally via AppPreferencesProvider -> ProgressRepository
+  const { preferences, updatePreferences } = useAppPreferences();
+  const locale = preferences.locale;
+  const theme = preferences.theme;
+  const fontSize = preferences.fontSize;
   const [showSettings, setShowSettings] = useState<boolean>(false);
 
   // Language adapter & code state
@@ -143,8 +143,6 @@ export function LessonWorkspace({
     useState<DesktopLeftTab>("lesson");
   const [tutorSession, setTutorSession] =
     useState<TutorSessionState>(EMPTY_TUTOR_SESSION);
-  const [mobileNavSection, setMobileNavSection] =
-    useState<MobileNavSection>("practica");
   const [outputSubTab, setOutputSubTab] = useState<OutputSubTab>("tests");
   const [keyboardOffsetPx, setKeyboardOffsetPx] = useState<number>(0);
 
@@ -159,19 +157,16 @@ export function LessonWorkspace({
   const cursorOffsetRef = useRef<number | undefined>(undefined);
 
   // Language pack registry metadata
-  const { packsMap, allPacks } = useMemo(() => {
+  const packsMap = useMemo(() => {
     const registry = getDefaultLanguagePackRegistry();
     return {
-      packsMap: {
-        javascript: registry.getByLanguageId("javascript"),
-        python: registry.getByLanguageId("python"),
-        rust: registry.getByLanguageId("rust"),
-      } satisfies Record<
-        UniversalAdapterLanguage,
-        LanguagePackManifest | undefined
-      >,
-      allPacks: registry.listAll(),
-    };
+      javascript: registry.getByLanguageId("javascript"),
+      python: registry.getByLanguageId("python"),
+      rust: registry.getByLanguageId("rust"),
+    } satisfies Record<
+      UniversalAdapterLanguage,
+      LanguagePackManifest | undefined
+    >;
   }, []);
 
   const activeAdapter = lesson.adapters[selectedLanguage];
@@ -205,28 +200,21 @@ export function LessonWorkspace({
     [selectedLanguage, activeAdapter.errorHints, codeByLanguage, execution],
   );
 
-  // 1. Hydrate preferences, saved drafts, and lesson progress from IndexedDB
+  // 1. Hydrate saved drafts and lesson progress from IndexedDB
   useEffect(() => {
     let cancelled = false;
 
     async function hydrateFromStorage() {
       try {
         const repo = getProgressRepository();
-        const [prefs, jsDraft, pyDraft, rsDraft, allProgress] =
-          await Promise.all([
-            repo.getPreferences(),
-            repo.getDraft(draftKey(lesson.id, "javascript")),
-            repo.getDraft(draftKey(lesson.id, "python")),
-            repo.getDraft(draftKey(lesson.id, "rust")),
-            repo.listProgress(),
-          ]);
+        const [jsDraft, pyDraft, rsDraft, allProgress] = await Promise.all([
+          repo.getDraft(draftKey(lesson.id, "javascript")),
+          repo.getDraft(draftKey(lesson.id, "python")),
+          repo.getDraft(draftKey(lesson.id, "rust")),
+          repo.listProgress(),
+        ]);
 
         if (cancelled) return;
-
-        setLocale(prefs.locale);
-        setTheme(prefs.theme);
-        setFontSize(prefs.fontSize);
-        applyThemeToDocument(prefs.theme, prefs.fontSize);
 
         setCodeByLanguage({
           javascript: jsDraft?.code ?? lesson.adapters.javascript.starter,
@@ -248,18 +236,6 @@ export function LessonWorkspace({
       cancelled = true;
     };
   }, [lesson]);
-
-  // Keep OS prefers-color-scheme synced when theme === "system"
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    applyThemeToDocument(theme, fontSize);
-
-    if (theme !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const listener = () => applyThemeToDocument("system", fontSize);
-    media.addEventListener("change", listener);
-    return () => media.removeEventListener("change", listener);
-  }, [theme, fontSize]);
 
   // Detect desktop/landscape tablet (>= 1024px) to guarantee a single mounted CodeMirror instance
   useEffect(() => {
@@ -298,31 +274,6 @@ export function LessonWorkspace({
       }
     };
   }, []);
-
-  // Persist user preferences helper
-  const updatePreferences = useCallback(
-    async (patch: {
-      locale?: Locale;
-      theme?: ThemePreference;
-      fontSize?: FontSizePreference;
-    }) => {
-      if (patch.locale) setLocale(patch.locale);
-      if (patch.theme) setTheme(patch.theme);
-      if (patch.fontSize) setFontSize(patch.fontSize);
-
-      const nextTheme = patch.theme ?? theme;
-      const nextFontSize = patch.fontSize ?? fontSize;
-      applyThemeToDocument(nextTheme, nextFontSize);
-
-      try {
-        const repo = getProgressRepository();
-        await repo.savePreferences(patch);
-      } catch {
-        // Non-blocking storage fallback
-      }
-    },
-    [theme, fontSize],
-  );
 
   // Auto-save code drafts to IndexedDB (debounced)
   const scheduleDraftSave = useCallback(
@@ -703,6 +654,32 @@ export function LessonWorkspace({
 
         {/* Right controls — shrink-0 keeps primary Run CTA always visible at 360px */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Desktop quick links to the 4 main views */}
+          <nav
+            aria-label={
+              locale === "es" ? "Secciones principales" : "Main sections"
+            }
+            className="hidden items-center gap-1 pr-1 xl:flex"
+          >
+            {MAIN_NAV_ITEMS.map(({ href, label }) => {
+              const isRuta = href === "/";
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={isRuta ? "page" : undefined}
+                  className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                    isRuta
+                      ? "bg-accent/12 font-semibold text-accent-text"
+                      : "text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
+                  }`}
+                >
+                  {label[locale]}
+                </Link>
+              );
+            })}
+          </nav>
+
           {/* Desktop inline controls */}
           <div className="hidden items-center gap-1.5 md:flex">
             <button
@@ -796,6 +773,9 @@ export function LessonWorkspace({
           </button>
         </div>
       </header>
+
+      {/* Discreet real browser offline status banner */}
+      <OfflineBanner />
 
       {/* Mobile collapsible settings strip (font size, theme, ES/EN) */}
       {showSettings && (
@@ -897,7 +877,6 @@ export function LessonWorkspace({
               aria-selected={selected}
               aria-controls={`mobile-panel-${id}`}
               onClick={() => {
-                setMobileNavSection("practica");
                 setMobileTab(id);
               }}
               className={`inline-flex h-11 min-w-0 items-center justify-center gap-1 border-b-2 px-1 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2 sm:text-xs ${
@@ -1151,7 +1130,7 @@ export function LessonWorkspace({
       </main>
 
       {/* Mobile fixed quick-symbol bar above keyboard/nav when in Code tab */}
-      {mobileTab === "code" && mobileNavSection === "practica" && (
+      {mobileTab === "code" && (
         <MobileSymbolBar
           locale={locale}
           disabled={comparingReference}
@@ -1166,15 +1145,7 @@ export function LessonWorkspace({
       )}
 
       {/* Mobile fixed bottom navigation: Ruta, Práctica, Explorar, Progreso */}
-      <MobileBottomNav
-        activeSection={mobileNavSection}
-        locale={locale}
-        currentLessonId={lesson.id}
-        allLessons={allLessons}
-        allPacks={allPacks}
-        progressList={progressList}
-        onSelectSection={setMobileNavSection}
-      />
+      <MobileBottomNav activeSection="ruta" locale={locale} />
     </div>
   );
 }

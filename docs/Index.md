@@ -19,11 +19,14 @@
 - `eslint.config.mjs`: Configuración flat de ESLint con `eslint-config-next`.
 
 ## Aplicación y PWA (`src/app/` y `public/`)
-- `src/app/layout.tsx`: Layout raíz con metadata PWA y `viewport.themeColor` sincronizado para claro y oscuro.
-- `src/app/globals.css`: Variables CSS semánticas (`:root`, `[data-theme="dark"]`, `prefers-color-scheme: dark`, `[data-font-size]`), tokens de sintaxis/editor para CodeMirror 6, foco visible WCAG AA y mapeo `@theme inline`.
+- `src/app/layout.tsx`: Layout raíz envuelto en `AppPreferencesProvider`, con metadata PWA y `viewport.themeColor` sincronizado para claro y oscuro.
+- `src/app/globals.css`: Variables CSS semánticas (`:root`, `[data-theme="dark"]`, `prefers-color-scheme: dark`, `[data-font-size]`), tokens de alto contraste WCAG AA (`--accent-solid`, `--accent-text`, `--status-*-text`), tokens de sintaxis/editor para CodeMirror 6, foco visible y mapeo `@theme inline`.
 - `src/app/manifest.ts`: Manifiesto web (`display: "standalone"`, `theme_color`, iconos estándar y `maskable`).
 - `src/app/sw.ts`: Service Worker con Serwist (`defaultCache` y fallback de navegación hacia `/offline`).
-- `src/app/page.tsx`: Pantalla base de confirmación del entorno.
+- `src/app/page.tsx`: Vista **Ruta (`/`)** — portada de aprendizaje con botón «Continuar donde lo dejaste» (desde `IndexedDB`) y mapa visual ordenado de las 5 lecciones semilla.
+- `src/app/practice/page.tsx`: Vista **Práctica (`/practice`)** — repaso rápido y sandbox libre aislado (envuelto en `<Suspense>` para `?lang=`) conectado a los 15 packs del registro con su estado real (`local_instant`, `local_on_demand`, `server_sandbox`, `logic_only`).
+- `src/app/explore/page.tsx`: Vista **Explorar (`/explore`)** — catálogo honesto de lenguajes y conceptos desde `content/packs/` con filtros por disponibilidad, búsqueda, explicaciones en lenguaje sencillo y límites reales.
+- `src/app/progress/page.tsx`: Vista **Progreso y ajustes (`/progress`)** — resumen de avance, racha/actividad local de 7 días, controles persistidos en vivo (`ES`/`EN`, tema `Claro`/`Oscuro`/`Sistema` sincronizado con `theme_color`, tamaño de fuente) y respaldo seguro JSON (exportar/importar/reiniciar).
 - `src/app/offline/page.tsx` y `src/app/offline/OfflineRetryButton.tsx`: Página de respaldo sin conexión.
 - `src/app/learn/[lessonId]/page.tsx`, `loading.tsx` y `not-found.tsx`: Ruta SSG/interactiva del espacio de aprendizaje universal (`/learn/[lessonId]`, resolviendo por `id`, `slug` o número de lección) con *skeleton* de carga y respaldo 404 navegable.
 - `src/app/api/execute/route.ts`: Endpoint `/api/execute` con contrato `json_stdio_v1` (delega a `handleJsonStdioV1Execute`; responde con estado claro `runner_unavailable` cuando no hay runner remoto conectado).
@@ -32,8 +35,8 @@
 
 ## Núcleo y capas (`src/lib/`, `src/components/`, `content/`, `scripts/`)
 - `src/lib/contracts.ts`: Esquemas Zod y tipos TypeScript (`ExecutionLimits`, `LanguagePack`, `Lesson`, `UniversalLesson`, `TestCase`, `ExecutionResult`, `TutorRequest` y contratos de almacenamiento).
-- `src/lib/theme.ts`: Constantes `THEME_COLORS` y sincronización cliente de `data-theme`, `data-font-size` y `<meta name="theme-color">`.
-- `src/lib/storage/`: Capa IndexedDB con `idb` y `ProgressRepository` desacoplado (`repository.ts`, `db.ts`, `indexeddb-progress-repository.ts`, `memory-progress-repository.ts`, `index.ts`).
+- `src/lib/theme.ts`: Constantes `THEME_COLORS` y sincronización cliente de `data-theme`, `data-font-size` y todos los `<meta name="theme-color">` (estáticos y dinámicos).
+- `src/lib/storage/`: Capa IndexedDB con `idb` y `ProgressRepository` desacoplado (`repository.ts`, `db.ts`, `indexeddb-progress-repository.ts`, `memory-progress-repository.ts`, `stats.ts` para estado de lección/continuar/rachas locales y espacio de nombres `sandbox::*`, `backup.ts` para exportación/importación validada con Zod y reinicio seguro, `__tests__/storage-utils.test.ts`, `index.ts`).
 - `src/lib/execution/`: Motor extensible de ejecución segura:
   - `pack-schema.ts` y `registry.ts`: Esquemas Zod y registro `LanguagePackRegistry` para los paquetes declarativos con metadatos honestos (`local_instant`, `local_on_demand`, `server_sandbox`, `logic_only`) y límites estrictos por paquete.
   - `guards.ts`: Validación previa de `source_max_kb`, truncamiento seguro UTF-8 de `stdout`/`stderr` con aviso legible y evaluación de `TestCase`.
@@ -48,6 +51,7 @@
   - `engine.ts`, `types.ts` e `index.ts`: Orquestador `ExecutionEngine` y exportaciones públicas (mantiene compatibilidad con `CodeRunner`).
   - `__tests__/execution-engine.test.ts`: Pruebas unitarias de timeout/terminación, truncamiento, caché por hash, rate limit, registro y contratos diferidos.
 - `src/lib/content/universal-lessons.ts`: Cargador validado con `UniversalLessonSchema` de las lecciones universales (`getAllUniversalLessons`, `getUniversalLessonById`, `getAdjacentUniversalLessons`, `getUniversalLessonStaticParams`).
+- `src/lib/content/language-catalog.ts`: Metadatos bilingües en lenguaje sencillo (`whatItIsFor`, `idealFor`, `sandboxStarter`) para los 15 packs de `content/packs/`, etiquetas de filtro de disponibilidad (`AVAILABILITY_FILTER_LABELS`) y etiquetas de widgets interactivos (`getWidgetBadgeLabel`).
 - `src/lib/workspace/`: Helpers del espacio de práctica:
   - `error-hints.ts`: Traductor local de errores que evalúa los `errorHints` de cada adaptador (`stderr`, `stdout`, `code`) y reglas genéricas ES/EN.
   - `lesson-runner.ts`: Orquestador cliente `executeUniversalLesson` que evalúa cada `TestCase` de JavaScript en Web Worker aislado (con caché SHA-256 y 1 crédito de *rate limit* por corrida) y delega honestamente Python (`local_on_demand`) y Rust (`server_sandbox`).
@@ -60,16 +64,25 @@
   - `service.ts`: Orquestador de servidor `handleTutorRequest` para `POST /api/tutor`.
   - `client.ts` e `index.ts`: Cliente navegador `createBrowserTutorClient` con *rate limit* local, detección offline (`mode: "offline_fallback"`) y exportaciones públicas.
   - `__tests__/tutor.test.ts`: Pruebas unitarias de validación `TutorRequest`, prompt socrático, *fallback* sin API key/offline, límites de entrada, *rate limit* y *timeout*.
+- `src/components/shell/`: Shell común y preferencias globales:
+  - `AppPreferencesProvider.tsx`: Contexto global que hidrata y persiste preferencias en `IndexedDB`, sincroniza tema/`theme_color`/idioma/tamaño de fuente en el DOM y detecta el estado real `online`/`offline` del navegador con `useSyncExternalStore`.
+  - `OfflineBanner.tsx`: Aviso discreto accesible (`role="status"`) cuando el navegador pierde conexión.
+  - `AppShell.tsx` e `index.ts`: Barra superior clara en escritorio (`Ruta`, `Práctica`, `Explorar`, `Progreso` + controles rápidos de tema e idioma), navegación inferior fija móvil desde 360 px y enlace de salto por teclado.
+- `src/components/views/`: Las 4 vistas principales conectadas:
+  - `LearningPathView.tsx`: Portada de **Ruta (`/`)** con progreso, CTA «Continuar donde lo dejaste» y mapa visual de las 5 lecciones semilla.
+  - `PracticeView.tsx`: **Práctica (`/practice`)** con repaso rápido, selector de los 15 lenguajes con estado honesto, borradores independientes `sandbox::<lang>`, CodeMirror 6 y vista previa aislada `iframe sandbox="allow-scripts"`.
+  - `ExploreView.tsx`: **Explorar (`/explore`)** con búsqueda, filtros por disponibilidad (`Listo en tu navegador`, `Carga bajo demanda`, `Sandbox remoto`, `Solo lógica`), explicación sencilla, límites aplicados y conceptos universales.
+  - `ProgressSettingsView.tsx` e `index.ts`: **Progreso y ajustes (`/progress`)** con KPIs locales, calendario de últimos 7 días, controles en vivo de idioma/tema/fuente, exportación/importación JSON validada con Zod y reinicio en 2 pasos.
 - `src/components/workspace/`: Componentes del espacio de aprendizaje adaptativo (`/learn/[lessonId]`):
-  - `LessonWorkspace.tsx`: Contenedor principal adaptativo (*split-pane* redimensionable en escritorio/tablet horizontal con pestañas `Lección` | `Tutor socrático` en el panel izquierdo y separadores accesibles por teclado; pestañas `Aprender` | `Código` | `Salida` | `Tutor` en móvil desde 360 px; sincronización de preferencias, borradores y progreso en `IndexedDB`).
+  - `LessonWorkspace.tsx`: Contenedor principal adaptativo conectado a `useAppPreferences()` y `OfflineBanner` (*split-pane* redimensionable en escritorio/tablet horizontal con enlaces rápidos a las 4 vistas y pestañas `Lección` | `Tutor socrático`; pestañas `Aprender` | `Código` | `Salida` | `Tutor` en móvil desde 360 px; sincronización de borradores y progreso en `IndexedDB`).
   - `LessonPanel.tsx` y `MarkdownContent.tsx`: Panel de explicación conceptual, widget diferido, instrucciones del reto y navegación entre lecciones.
   - `Utf8InspectorWidget.tsx` y `LessonInteractiveWidget.tsx`: Widget interactivo real `utf8_inspector` (decimal, `U+...`, bytes hexadecimales/binarios UTF-8, longitud en bytes, detección de ASCII de 7 bits y secuencias combinadas) más widgets interactivos para `stepper_visualizer`, `fill_the_blank` y `code_ordering`.
-  - `CodeEditor.tsx`: Editor CodeMirror 6 (`@uiw/react-codemirror`) conectado a variables CSS claro/oscuro, tamaño de fuente configurable (`sm`/`md`/`lg`/`xl`), resaltado para `javascript`, `python` y `rust`, numeración de líneas e inserción imperativa/deshacer.
+  - `CodeEditor.tsx`: Editor CodeMirror 6 (`@uiw/react-codemirror`) conectado a variables CSS claro/oscuro, tamaño de fuente configurable (`sm`/`md`/`lg`/`xl`), resaltado para `javascript`, `python` y `rust` más modo limpio para los demás lenguajes del registro, numeración de líneas e inserción imperativa/deshacer.
   - `LanguageSelector.tsx`: Selector comparativo `javascript` / `python` / `rust` con etiquetas honestas de ejecución local vs lectura/servidor y alternador de solución de referencia.
   - `OutputPanel.tsx`: Panel de pruebas con estados claros, traductor local de errores (`errorHints`), consola con `stdin` personalizado y vista previa.
   - `HintsPanel.tsx`: Desbloqueo manual y secuencial de las 3 pistas progresivas.
   - `TutorPanel.tsx`: Panel del tutor socrático integrado en `/learn/[lessonId]` con botones rápidos («¿Qué dice este error?», «Dame una pregunta guía», «Revisa mi lógica»), selector de nivel de guía (1–3), aviso claro de privacidad de envío explícito, estado honesto en modo local/sin API key y accesibilidad WCAG AA ligada a tokens CSS claro/oscuro.
-  - `MobileSymbolBar.tsx` y `MobileBottomNav.tsx`: Barra fija de símbolos rápidos sobre el teclado (`( )`, `{ }`, `[ ]`, `< >`, `=`, `:`, `;`, `"`, `'`, `_`, `Tab`, `Deshacer`) y navegación inferior fija móvil (`Ruta`, `Práctica`, `Explorar`, `Progreso`).
+  - `MobileSymbolBar.tsx` y `MobileBottomNav.tsx`: Barra fija de símbolos rápidos sobre el teclado (`( )`, `{ }`, `[ ]`, `< >`, `=`, `:`, `;`, `"`, `'`, `_`, `Tab`, `Deshacer`) y navegación inferior fija móvil con `<Link>` reales hacia `Ruta` (`/`), `Práctica` (`/practice`), `Explorar` (`/explore`) y `Progreso` (`/progress`).
   - `WorkspaceSkeletons.tsx` e `index.ts`: *Skeletons* accesibles para cargas diferidas y exportaciones públicas.
 - `content/universal/`: 5 lecciones semilla universales bilingües (ES por defecto con campos listos para EN, 3 pistas progresivas, `testCases` y adaptadores `python`, `javascript` y `rust`):
   - `01-texto-en-computadoras.json` (`utf8_inspector`): ASCII de 7 bits (`,`), Unicode/UTF-8 (`Ñ`, `😀`) y secuencias combinadas (ZWJ, tonos de piel, banderas).
