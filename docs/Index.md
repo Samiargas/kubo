@@ -20,11 +20,12 @@
 
 ## Aplicación y PWA (`src/app/` y `public/`)
 - `src/app/layout.tsx`: Layout raíz con metadata PWA y `viewport.themeColor` sincronizado para claro y oscuro.
-- `src/app/globals.css`: Variables CSS semánticas (`:root`, `[data-theme="dark"]`, `prefers-color-scheme: dark`, `[data-font-size]`) y mapeo `@theme inline`.
+- `src/app/globals.css`: Variables CSS semánticas (`:root`, `[data-theme="dark"]`, `prefers-color-scheme: dark`, `[data-font-size]`), tokens de sintaxis/editor para CodeMirror 6, foco visible WCAG AA y mapeo `@theme inline`.
 - `src/app/manifest.ts`: Manifiesto web (`display: "standalone"`, `theme_color`, iconos estándar y `maskable`).
 - `src/app/sw.ts`: Service Worker con Serwist (`defaultCache` y fallback de navegación hacia `/offline`).
-- `src/app/page.tsx`: Pantalla base de confirmación del entorno (sin vistas de lecciones ni tutor).
+- `src/app/page.tsx`: Pantalla base de confirmación del entorno.
 - `src/app/offline/page.tsx` y `src/app/offline/OfflineRetryButton.tsx`: Página de respaldo sin conexión.
+- `src/app/learn/[lessonId]/page.tsx`, `loading.tsx` y `not-found.tsx`: Ruta SSG/interactiva del espacio de aprendizaje universal (`/learn/[lessonId]`, resolviendo por `id`, `slug` o número de lección) con *skeleton* de carga y respaldo 404 navegable.
 - `src/app/api/execute/route.ts`: Endpoint `/api/execute` con contrato `json_stdio_v1` (delega a `handleJsonStdioV1Execute`; responde con estado claro `runner_unavailable` cuando no hay runner remoto conectado).
 - `public/icons/`: Iconos PNG generados (`icon-192x192.png`, `icon-512x512.png`, `icon-maskable-512x512.png`, `apple-touch-icon.png`).
 
@@ -45,8 +46,21 @@
   - `remote-sandbox.ts`: Contrato `json_stdio_v1`, manejador `/api/execute` y `RemoteSandboxRunner` para `rust`, `go`, `c`, `cpp`, `java`, `csharp`, `kotlin`, `swift`, `php` y `ruby`.
   - `engine.ts`, `types.ts` e `index.ts`: Orquestador `ExecutionEngine` y exportaciones públicas (mantiene compatibilidad con `CodeRunner`).
   - `__tests__/execution-engine.test.ts`: Pruebas unitarias de timeout/terminación, truncamiento, caché por hash, rate limit, registro y contratos diferidos.
+- `src/lib/content/universal-lessons.ts`: Cargador validado con `UniversalLessonSchema` de las lecciones universales (`getAllUniversalLessons`, `getUniversalLessonById`, `getAdjacentUniversalLessons`, `getUniversalLessonStaticParams`).
+- `src/lib/workspace/`: Helpers del espacio de práctica:
+  - `error-hints.ts`: Traductor local de errores que evalúa los `errorHints` de cada adaptador (`stderr`, `stdout`, `code`) y reglas genéricas ES/EN.
+  - `lesson-runner.ts`: Orquestador cliente `executeUniversalLesson` que evalúa cada `TestCase` de JavaScript en Web Worker aislado (con caché SHA-256 y 1 crédito de *rate limit* por corrida) y delega honestamente Python (`local_on_demand`) y Rust (`server_sandbox`).
 - `src/lib/ai/index.ts`: Carpeta base y contrato `TutorClient` reservado para fases futuras.
-- `src/components/workspace/index.ts`: Carpeta base reservada para componentes del espacio de aprendizaje.
+- `src/components/workspace/`: Componentes del espacio de aprendizaje adaptativo (`/learn/[lessonId]`):
+  - `LessonWorkspace.tsx`: Contenedor principal adaptativo (*split-pane* redimensionable en escritorio/tablet horizontal con separadores accesibles por teclado; pestañas `Aprender` | `Código` | `Salida` en móvil desde 360 px; sincronización de preferencias, borradores y progreso en `IndexedDB`).
+  - `LessonPanel.tsx` y `MarkdownContent.tsx`: Panel de explicación conceptual, widget diferido, instrucciones del reto y navegación entre lecciones.
+  - `Utf8InspectorWidget.tsx` y `LessonInteractiveWidget.tsx`: Widget interactivo real `utf8_inspector` (decimal, `U+...`, bytes hexadecimales/binarios UTF-8, longitud en bytes, detección de ASCII de 7 bits y secuencias combinadas) más widgets interactivos para `stepper_visualizer`, `fill_the_blank` y `code_ordering`.
+  - `CodeEditor.tsx`: Editor CodeMirror 6 (`@uiw/react-codemirror`) conectado a variables CSS claro/oscuro, tamaño de fuente configurable (`sm`/`md`/`lg`/`xl`), resaltado para `javascript`, `python` y `rust`, numeración de líneas e inserción imperativa/deshacer.
+  - `LanguageSelector.tsx`: Selector comparativo `javascript` / `python` / `rust` con etiquetas honestas de ejecución local vs lectura/servidor y alternador de solución de referencia.
+  - `OutputPanel.tsx`: Panel de pruebas con estados claros, traductor local de errores (`errorHints`), consola con `stdin` personalizado y vista previa.
+  - `HintsPanel.tsx`: Desbloqueo manual y secuencial de las 3 pistas progresivas.
+  - `MobileSymbolBar.tsx` y `MobileBottomNav.tsx`: Barra fija de símbolos rápidos sobre el teclado (`( )`, `{ }`, `[ ]`, `< >`, `=`, `:`, `;`, `"`, `'`, `_`, `Tab`, `Deshacer`) y navegación inferior fija móvil (`Ruta`, `Práctica`, `Explorar`, `Progreso`).
+  - `WorkspaceSkeletons.tsx` e `index.ts`: *Skeletons* accesibles para cargas diferidas y exportaciones públicas.
 - `content/universal/`: 5 lecciones semilla universales bilingües (ES por defecto con campos listos para EN, 3 pistas progresivas, `testCases` y adaptadores `python`, `javascript` y `rust`):
   - `01-texto-en-computadoras.json` (`utf8_inspector`): ASCII de 7 bits (`,`), Unicode/UTF-8 (`Ñ`, `😀`) y secuencias combinadas (ZWJ, tonos de piel, banderas).
   - `02-variables-y-tipos-de-datos.json` (`stepper_visualizer`): Variables, tipos básicos y conversión explícita.

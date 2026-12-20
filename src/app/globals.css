@@ -14,6 +14,21 @@
   --status-warning: #d97706;
   --status-error: #dc2626;
   --font-size-base: 16px;
+  --code-font-size: 14px;
+  --code-bg: #ffffff;
+  --code-gutter-bg: #f8fafc;
+  --code-gutter-text: #64748b;
+  --code-active-line: #eff6ff;
+  --code-selection: rgba(37, 99, 235, 0.2);
+  --code-cursor: #2563eb;
+  --syntax-keyword: #7c3aed;
+  --syntax-string: #15803d;
+  --syntax-number: #b45309;
+  --syntax-comment: #64748b;
+  --syntax-function: #1d4ed8;
+  --syntax-type: #0f766e;
+  --syntax-operator: #be123c;
+  --syntax-variable: #0f172a;
   color-scheme: light;
 }
 
@@ -31,6 +46,20 @@
     --status-success: #22c55e;
     --status-warning: #f59e0b;
     --status-error: #ef4444;
+    --code-bg: #0f172a;
+    --code-gutter-bg: #0b1120;
+    --code-gutter-text: #64748b;
+    --code-active-line: rgba(59, 130, 246, 0.12);
+    --code-selection: rgba(59, 130, 246, 0.3);
+    --code-cursor: #60a5fa;
+    --syntax-keyword: #c4b5fd;
+    --syntax-string: #86efac;
+    --syntax-number: #fcd34d;
+    --syntax-comment: #94a3b8;
+    --syntax-function: #93c5fd;
+    --syntax-type: #5eead4;
+    --syntax-operator: #fda4af;
+    --syntax-variable: #f1f5f9;
     color-scheme: dark;
   }
 }
@@ -48,23 +77,41 @@
   --status-success: #22c55e;
   --status-warning: #f59e0b;
   --status-error: #ef4444;
+  --code-bg: #0f172a;
+  --code-gutter-bg: #0b1120;
+  --code-gutter-text: #64748b;
+  --code-active-line: rgba(59, 130, 246, 0.12);
+  --code-selection: rgba(59, 130, 246, 0.3);
+  --code-cursor: #60a5fa;
+  --syntax-keyword: #c4b5fd;
+  --syntax-string: #86efac;
+  --syntax-number: #fcd34d;
+  --syntax-comment: #94a3b8;
+  --syntax-function: #93c5fd;
+  --syntax-type: #5eead4;
+  --syntax-operator: #fda4af;
+  --syntax-variable: #f1f5f9;
   color-scheme: dark;
 }
 
 :root[data-font-size="sm"] {
   --font-size-base: 14px;
+  --code-font-size: 13px;
 }
 
 :root[data-font-size="md"] {
   --font-size-base: 16px;
+  --code-font-size: 14px;
 }
 
 :root[data-font-size="lg"] {
   --font-size-base: 18px;
+  --code-font-size: 16px;
 }
 
 :root[data-font-size="xl"] {
   --font-size-base: 20px;
+  --code-font-size: 18px;
 }
 
 @theme inline {
@@ -100,4 +147,46 @@ body {
     Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* WCAG AA visible keyboard focus across interactive controls */
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* CodeMirror 6 wrapper connected to CSS variables */
+.codelearn-cm-wrapper .cm-editor {
+  height: 100%;
+  background-color: var(--code-bg);
+  color: var(--text-primary);
+  font-size: var(--code-font-size);
+}
+
+.codelearn-cm-wrapper .cm-scroller {
+  overflow: auto;
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    "Liberation Mono",
+    "Courier New",
+    monospace;
+}
+
+.codelearn-cm-wrapper .cm-editor.cm-focused {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Hide scrollbars cleanly on horizontal symbol strip while preserving touch scroll */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
