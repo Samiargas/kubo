@@ -188,6 +188,10 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
     () => fundamentalsModules.filter((m) => m.block === 8).length,
     [fundamentalsModules],
   );
+  const block9Count = useMemo(
+    () => fundamentalsModules.filter((m) => m.block === 9).length,
+    [fundamentalsModules],
+  );
 
   return (
     <AppShell>
@@ -324,7 +328,7 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
             </div>
           )}
 
-          {/* Tile 3: Fundamentals (Bloque 0 .. Bloque 8) */}
+          {/* Tile 3: Fundamentals (Bloque 0 .. Bloque 9) */}
           <div className="studio-bento-tile flex flex-col justify-between gap-4 rounded-2xl p-5 sm:p-6 md:col-span-8">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -350,8 +354,8 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                   </h2>
                   <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
                     {locale === "es"
-                      ? "Incluye Bloque 0 (rutas, Internet, terminal sin miedo e inglés técnico), base de código, Bloque 7 (seguridad, diseño PWA y mapas) y Bloque 8 (JSON, try/catch, eventos y async/await)."
-                      : "Includes Block 0 (paths, Internet, fearless terminal, tech English), coding core, Block 7 (security, PWA design, project maps), and Block 8 (JSON, try/catch, events, and async/await)."}
+                      ? "Incluye Bloque 0 (primeros pasos), base de código, Bloque 7 (seguridad y PWA), Bloque 8 (JSON, eventos y async/await) y Bloque 9 (npm, Git, SQL, RLS, Vercel y MVP)."
+                      : "Includes Block 0 (first steps), coding core, Block 7 (security & PWA), Block 8 (JSON, events, async/await), and Block 9 (npm, Git, SQL, RLS, Vercel, and MVP)."}
                   </p>
                 </div>
 
@@ -405,6 +409,17 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                     {locale === "es"
                       ? `Bloque 8 · Código real (${block8Count})`
                       : `Block 8 · Real code (${block8Count})`}
+                  </span>
+                </Link>
+                <Link
+                  href="/fundamentals?module=packages-npm-package-json-pip"
+                  className="studio-pill-3d inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                >
+                  <Compass className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                  <span>
+                    {locale === "es"
+                      ? `Bloque 9 · Publicar app (${block9Count})`
+                      : `Block 9 · Ship app (${block9Count})`}
                   </span>
                 </Link>
               </div>

@@ -71,12 +71,24 @@ const NEW_BLOCK_8_IDS = [
   "async-await-loading-network-errors",
 ] as const;
 
+const NEW_BLOCK_9_IDS = [
+  "packages-npm-package-json-pip",
+  "git-branches-undo-worktrees-conflicts",
+  "private-keys-env-local-apis-ai",
+  "relational-databases-tables-rows-ids",
+  "basic-sql-select-insert-update-delete",
+  "accounts-sessions-cookies-and-rls",
+  "localhost-to-internet-github-vercel-build",
+  "browser-debugging-devtools-network-pwa-cache",
+  "test-ai-workflow-and-launch-mvp",
+] as const;
+
 describe("FUNDAMENTALS_GUIDE schema and content", () => {
-  it("validates all ordered bilingual modules across Blocks 0..8", () => {
+  it("validates all ordered bilingual modules across Blocks 0..9", () => {
     const parsed = FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE);
     assert.equal(parsed.success, true);
-    assert.equal(FUNDAMENTALS_GUIDE.length, 29);
-    assert.equal(FUNDAMENTALS_BLOCKS.length, 9);
+    assert.equal(FUNDAMENTALS_GUIDE.length, 38);
+    assert.equal(FUNDAMENTALS_BLOCKS.length, 10);
 
     const allModules = getAllFundamentalsModules();
     assert.equal(allModules.length, FUNDAMENTALS_GUIDE.length);
@@ -87,7 +99,7 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       assert.equal(seenIds.has(mod.id), false);
       seenIds.add(mod.id);
 
-      assert.ok(mod.block >= 0 && mod.block <= 8);
+      assert.ok(mod.block >= 0 && mod.block <= 9);
       assert.ok(mod.title.es.trim().length > 0);
       assert.ok(mod.title.en.trim().length > 0);
       assert.ok(mod.subtitle.es.trim().length > 0);
@@ -253,11 +265,39 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
     );
   });
 
-  it("validates the survival tech English glossary (including Block 8 terms)", () => {
+  it("includes the 9 new Block 9 modules (orders 30..38) with quick checks and interactive labs", () => {
+    const block9 = getFundamentalsModulesByBlock(9);
+    assert.equal(block9.length, 9);
+
+    NEW_BLOCK_9_IDS.forEach((id, idx) => {
+      const mod = getFundamentalsModuleById(id);
+      assert.ok(mod, `Missing Block 9 module "${id}"`);
+      assert.equal(mod.order, 30 + idx);
+      assert.equal(mod.block, 9);
+      assert.equal(mod.level, "practical");
+      assert.equal(mod.comparator.kind, "command_response");
+      assert.ok(mod.quickCheck);
+    });
+
+    assert.equal(
+      getFundamentalsModuleById("basic-sql-select-insert-update-delete")?.interactiveLab,
+      "sql_crud_lab",
+    );
+    assert.equal(
+      getFundamentalsModuleById("localhost-to-internet-github-vercel-build")?.interactiveLab,
+      "deploy_pipeline_lab",
+    );
+    assert.equal(
+      getFundamentalsModuleById("test-ai-workflow-and-launch-mvp")?.interactiveLab,
+      "mvp_launch_lab",
+    );
+  });
+
+  it("validates the survival tech English glossary (including Blocks 8 and 9 terms)", () => {
     const parsed = TechGlossarySchema.safeParse(SURVIVAL_TECH_GLOSSARY);
     assert.equal(parsed.success, true);
     assert.ok(
-      SURVIVAL_TECH_GLOSSARY.length >= 45 &&
+      SURVIVAL_TECH_GLOSSARY.length >= 55 &&
         SURVIVAL_TECH_GLOSSARY.length <= 80,
     );
 
@@ -292,15 +332,25 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       "async-await",
       "promise",
       "fallback",
+      "lockfile",
+      "worktree",
+      "conflict",
+      "primary-key",
+      "foreign-key",
+      "sql",
+      "rls",
+      "cookie",
+      "devtools",
+      "mvp",
     ]) {
       assert.ok(ids.has(required), `Glossary missing required word "${required}"`);
     }
   });
 
   it("rejects invalid guide payloads via Zod", () => {
-    // Fewer than 29 modules
+    // Fewer than 38 modules
     assert.equal(
-      FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE.slice(0, 28))
+      FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE.slice(0, 37))
         .success,
       false,
     );

@@ -26,7 +26,7 @@ export const FundamentalsLevelSchema = z.enum([
 ]);
 export type FundamentalsLevel = z.infer<typeof FundamentalsLevelSchema>;
 
-export const FundamentalsBlockIdSchema = z.number().int().min(0).max(8);
+export const FundamentalsBlockIdSchema = z.number().int().min(0).max(9);
 export type FundamentalsBlockId = z.infer<typeof FundamentalsBlockIdSchema>;
 
 export interface FundamentalsBlockMeta {
@@ -145,6 +145,18 @@ export const FUNDAMENTALS_BLOCKS: readonly FundamentalsBlockMeta[] = [
       en: "Pseudocode, clear naming, coercion, empty values, strings, real JSON, try/catch, events/state, and async/await.",
     },
   },
+  {
+    id: 9,
+    shortLabel: { es: "Bloque 9", en: "Block 9" },
+    title: {
+      es: "Del código local a una app publicada",
+      en: "From local code to a published app",
+    },
+    description: {
+      es: "Paquetes npm/pip, Git avanzado, .env.local seguro, bases de datos, SQL, RLS, GitHub + Vercel, DevTools y lanzamiento MVP.",
+      en: "npm/pip packages, confident Git, safe .env.local, databases, SQL, RLS, GitHub + Vercel, DevTools, and launching an MVP.",
+    },
+  },
 ] as const;
 
 export const FundamentalsInteractiveLabKindSchema = z.enum([
@@ -159,6 +171,9 @@ export const FundamentalsInteractiveLabKindSchema = z.enum([
   "coercion_lab",
   "events_state_lab",
   "async_network_lab",
+  "sql_crud_lab",
+  "deploy_pipeline_lab",
+  "mvp_launch_lab",
 ]);
 export type FundamentalsInteractiveLabKind = z.infer<
   typeof FundamentalsInteractiveLabKindSchema
@@ -190,6 +205,7 @@ export const FundamentalsSnippetLanguageSchema = z.enum([
   "rust",
   "bash",
   "http",
+  "sql",
 ]);
 export type FundamentalsSnippetLanguage = z.infer<
   typeof FundamentalsSnippetLanguageSchema
@@ -371,7 +387,7 @@ export type FundamentalsModule = z.infer<typeof FundamentalsModuleSchema>;
 
 export const FundamentalsGuideSchema = z
   .array(FundamentalsModuleSchema)
-  .min(29)
+  .min(38)
   .superRefine((modules, ctx) => {
     const seenIds = new Set<string>();
     modules.forEach((mod, index) => {

@@ -424,8 +424,8 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
 
               <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
                 {locale === "es"
-                  ? "Estudio guiado para principiantes totales y código real del día a día: desde rutas, Internet y terminal sin miedo hasta seguridad, PWA, JSON, try/catch, eventos y async/await."
-                  : "A guided path from complete beginner to everyday code: from paths, Internet, and fearless terminal to security, PWA, JSON, try/catch, events, and async/await."}
+                  ? "Estudio guiado desde cero hasta publicar tu app: rutas, Internet, lógica, JSON, try/catch, async/await, paquetes npm, Git, SQL, RLS, Vercel y DevTools."
+                  : "Guided path from zero to shipping: paths, Internet, logic, JSON, try/catch, async/await, npm packages, Git, SQL, RLS, Vercel, and DevTools."}
               </p>
             </div>
 
@@ -493,8 +493,8 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   locale === "es"
-                    ? "Buscar tema (ej. localhost, .gitignore, JSON, try/catch, async/await, glosario)..."
-                    : "Search topic (e.g. localhost, .gitignore, JSON, try/catch, async/await, glossary)..."
+                    ? "Buscar tema (ej. JSON, async/await, SQL, RLS, Vercel, DevTools, glosario)..."
+                    : "Search topic (e.g. JSON, async/await, SQL, RLS, Vercel, DevTools, glossary)..."
                 }
                 className="h-11 w-full rounded-xl border border-border-subtle bg-bg-primary pr-10 pl-9 text-sm text-text-primary placeholder:text-text-secondary/80"
               />
@@ -570,7 +570,7 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
           </div>
 
           {/* Independent progress bars per block */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
             {blockProgressStats.map(({ block, done, total, percent }) => {
               const isSelected = selectedBlock === block.id;
               return (
@@ -928,7 +928,7 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                     )}
                 </section>
 
-                {/* Dedicated Interactive Lab (Bloques 0, 7 y 8) */}
+                {/* Dedicated Interactive Lab (Bloques 0, 7, 8 y 9) */}
                 {activeModule.interactiveLab && (
                   <FundamentalsInteractiveLab
                     kind={activeModule.interactiveLab}

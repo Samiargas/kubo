@@ -3,6 +3,7 @@ import {
   BLOCK_7_MODULES,
 } from "./fundamentals-beginner-modules";
 import { BLOCK_8_MODULES } from "./fundamentals-block8-modules";
+import { BLOCK_9_MODULES } from "./fundamentals-block9-modules";
 import {
   SURVIVAL_TECH_GLOSSARY,
   TECH_GLOSSARY_CATEGORY_LABELS,
@@ -2997,6 +2998,7 @@ const RAW_FUNDAMENTALS_GUIDE = [
   ...RAW_CORE_FUNDAMENTALS_MODULES,
   ...BLOCK_7_MODULES,
   ...BLOCK_8_MODULES,
+  ...BLOCK_9_MODULES,
 ] as const;
 
 export const FUNDAMENTALS_GUIDE: readonly FundamentalsModule[] =

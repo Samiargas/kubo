@@ -576,7 +576,7 @@ export function ProgressSettingsView({
             </div>
 
             {/* Per-block independent progress summary */}
-            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
               {FUNDAMENTALS_BLOCKS.map((block) => {
                 const blockMods = fundamentalsModules.filter(
                   (m) => m.block === block.id,

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
+  Database,
   Eye,
   EyeOff,
   FileCode2,
@@ -16,6 +17,7 @@ import {
   Lock,
   MemoryStick,
   RefreshCw,
+  Rocket,
   RotateCcw,
   Search,
   Send,
@@ -70,6 +72,12 @@ export function FundamentalsInteractiveLab({
       return <EventsStateLab locale={locale} />;
     case "async_network_lab":
       return <AsyncNetworkLab locale={locale} />;
+    case "sql_crud_lab":
+      return <SqlCrudLab locale={locale} />;
+    case "deploy_pipeline_lab":
+      return <DeployPipelineLab locale={locale} />;
+    case "mvp_launch_lab":
+      return <MvpLaunchLab locale={locale} />;
   }
 }
 
@@ -2324,6 +2332,385 @@ function AsyncNetworkLab({ locale }: { locale: Locale }) {
               ? "Pulsa un botón arriba para iniciar fetch()."
               : "Tap a button above to start fetch().")}
         </code>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 12. SQL CRUD & WHERE Safety Lab (Block 9 · Module 34)
+// ---------------------------------------------------------------------------
+
+type SqlOp = "select" | "insert" | "update" | "delete";
+
+const SQL_DEMO_ROWS = [
+  { id: 1, user: "Ana", lesson: "symbols-map", status: "completed" },
+  { id: 2, user: "Luis", lesson: "symbols-map", status: "in_progress" },
+  { id: 3, user: "Ana", lesson: "json-real", status: "in_progress" },
+] as const;
+
+function SqlCrudLab({ locale }: { locale: Locale }) {
+  const [op, setOp] = useState<SqlOp>("update");
+  const [withWhere, setWithWhere] = useState<boolean>(true);
+
+  const queryText =
+    op === "select"
+      ? `SELECT user, lesson, status FROM progress${withWhere ? " WHERE user = 'Ana'" : ""};`
+      : op === "insert"
+        ? "INSERT INTO progress (user, lesson, status) VALUES ('Mia', 'sql-basico', 'in_progress');"
+        : op === "update"
+          ? `UPDATE progress SET status = 'completed'${withWhere ? " WHERE id = 3" : ""};`
+          : `DELETE FROM progress${withWhere ? " WHERE id = 2" : ""};`;
+
+  const affectedCount =
+    op === "insert"
+      ? 1
+      : op === "select"
+        ? withWhere
+          ? 2
+          : 3
+        : withWhere
+          ? 1
+          : 3;
+
+  const isDanger = (op === "update" || op === "delete") && !withWhere;
+
+  return (
+    <section
+      aria-labelledby="lab-sql-heading"
+      className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3
+            id="lab-sql-heading"
+            className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+          >
+            <Database className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <span>
+              {locale === "es"
+                ? "Simulador SQL: CRUD y el cinturón de WHERE"
+                : "SQL simulator: CRUD and the WHERE seatbelt"}
+            </span>
+          </h3>
+          <p className="text-xs text-text-secondary">
+            {locale === "es"
+              ? "Prueba las 4 operaciones y mira qué ocurre si olvidas el WHERE."
+              : "Test all 4 operations and see what happens when WHERE is missing."}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={withWhere}
+          onClick={() => setWithWhere((p) => !p)}
+          className="studio-pill-3d min-h-9 shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold"
+        >
+          {withWhere
+            ? locale === "es"
+              ? "WHERE: ACTIVADO"
+              : "WHERE: ON"
+            : locale === "es"
+              ? "WHERE: DESACTIVADO"
+              : "WHERE: OFF"}
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {(["select", "insert", "update", "delete"] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={op === item}
+            onClick={() => setOp(item)}
+            className="studio-pill-3d min-h-9 rounded-lg px-3 py-1 font-mono text-xs font-bold uppercase"
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+
+      <div
+        aria-live="polite"
+        className={`space-y-3 rounded-xl border p-4 ${
+          isDanger
+            ? "border-badge-error-border bg-badge-error-bg text-badge-error-text"
+            : "border-border-subtle bg-bg-primary text-text-primary"
+        }`}
+      >
+        <code className="block overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface px-3 py-2 font-mono text-xs text-text-primary">
+          {queryText}
+        </code>
+        <p className="text-xs font-semibold">
+          {isDanger
+            ? locale === "es"
+              ? `⚠️ ¡PELIGRO! Sin WHERE esta consulta afectaría las ${affectedCount} filas completas de la tabla.`
+              : `⚠️ DANGER! Without WHERE this query hits all ${affectedCount} rows in the table.`
+            : locale === "es"
+              ? `Filas ${op === "select" ? "leídas" : op === "insert" ? "creadas" : op === "update" ? "actualizadas" : "borradas"}: ${affectedCount} de ${SQL_DEMO_ROWS.length}.`
+              : `Rows ${op === "select" ? "read" : op === "insert" ? "inserted" : op === "update" ? "updated" : "deleted"}: ${affectedCount} of ${SQL_DEMO_ROWS.length}.`}
+        </p>
+
+        <div className="grid gap-1.5 sm:grid-cols-3">
+          {SQL_DEMO_ROWS.map((row) => {
+            const hit =
+              op === "insert"
+                ? false
+                : !withWhere
+                  ? true
+                  : op === "select"
+                    ? row.user === "Ana"
+                    : op === "update"
+                      ? row.id === 3
+                      : row.id === 2;
+            return (
+              <div
+                key={row.id}
+                className={`rounded-lg border px-2.5 py-2 font-mono text-[11px] ${
+                  hit
+                    ? isDanger
+                      ? "border-badge-error-border bg-bg-surface font-bold text-status-error-text"
+                      : "border-badge-accent-border bg-surface-accent-tint font-bold text-text-primary"
+                    : "border-border-subtle bg-bg-surface text-text-secondary"
+                }`}
+              >
+                #{row.id} {row.user} · {row.lesson}
+                <br />
+                <span className="opacity-80">{row.status}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 13. Deploy Pipeline Lab (Block 9 · Module 36)
+// ---------------------------------------------------------------------------
+
+const DEPLOY_STAGES = [
+  {
+    id: "local",
+    label: { es: "1. Local (PC)", en: "1. Local (PC)" },
+    desc: {
+      es: "Editas con npm run dev y verificas rápido con typecheck, test y build.",
+      en: "Edit with npm run dev and verify locally with typecheck, test, and build.",
+    },
+  },
+  {
+    id: "github",
+    label: { es: "2. GitHub", en: "2. GitHub" },
+    desc: {
+      es: "git push sube los commits al repositorio remoto y avisa a Vercel.",
+      en: "git push uploads commits to the remote repo and notifies Vercel.",
+    },
+  },
+  {
+    id: "build",
+    label: { es: "3. Build", en: "3. Build" },
+    desc: {
+      es: "Vercel ejecuta npm run build (TypeScript estricto + bundle + Service Worker).",
+      en: "Vercel runs npm run build (strict TypeScript + bundle + Service Worker).",
+    },
+  },
+  {
+    id: "vercel",
+    label: { es: "4. Vercel HTTPS", en: "4. Vercel HTTPS" },
+    desc: {
+      es: "Si el build termina en verde, publica la Preview URL o actualiza Producción.",
+      en: "If the build succeeds, it publishes your Preview URL or updates Production.",
+    },
+  },
+] as const;
+
+function DeployPipelineLab({ locale }: { locale: Locale }) {
+  const [stageId, setStageId] = useState<(typeof DEPLOY_STAGES)[number]["id"]>("build");
+  const [simulateError, setSimulateError] = useState<boolean>(false);
+  const current =
+    DEPLOY_STAGES.find((s) => s.id === stageId) ?? DEPLOY_STAGES[0];
+
+  return (
+    <section
+      aria-labelledby="lab-deploy-heading"
+      className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3
+            id="lab-deploy-heading"
+            className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+          >
+            <Globe className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <span>
+              {locale === "es"
+                ? "Recorrido interactivo: Local → GitHub → Build → Vercel"
+                : "Interactive pipeline: Local → GitHub → Build → Vercel"}
+            </span>
+          </h3>
+          <p className="text-xs text-text-secondary">
+            {locale === "es"
+              ? "Toca cada estación o simula un error de compilación."
+              : "Tap each stage or simulate a build failure."}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={simulateError}
+          onClick={() => setSimulateError((p) => !p)}
+          className="studio-pill-3d min-h-9 shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold"
+        >
+          {simulateError
+            ? locale === "es"
+              ? "Error en build: SÍ"
+              : "Build error: ON"
+            : locale === "es"
+              ? "Simular fallo en build"
+              : "Simulate build error"}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {DEPLOY_STAGES.map((stage) => (
+          <button
+            key={stage.id}
+            type="button"
+            aria-pressed={stageId === stage.id}
+            onClick={() => setStageId(stage.id)}
+            className="studio-pill-3d min-h-11 rounded-xl px-2.5 py-2 text-xs font-bold"
+          >
+            {stage.label[locale]}
+          </button>
+        ))}
+      </div>
+
+      <div
+        aria-live="polite"
+        className={`rounded-xl border p-4 text-xs sm:text-sm ${
+          simulateError && (stageId === "build" || stageId === "vercel")
+            ? "border-badge-error-border bg-badge-error-bg text-badge-error-text"
+            : "border-accent/35 bg-surface-accent-tint text-text-primary"
+        }`}
+      >
+        <p className="font-bold">
+          {simulateError && stageId === "build"
+            ? locale === "es"
+              ? "❌ Build detenido por error de TypeScript"
+              : "❌ Build halted on TypeScript error"
+            : simulateError && stageId === "vercel"
+              ? locale === "es"
+                ? "🛡️ Producción protegida: sigue online la versión anterior"
+                : "🛡️ Production protected: previous version stays online"
+              : current.label[locale]}
+        </p>
+        <p className="mt-1 leading-relaxed">
+          {simulateError && (stageId === "build" || stageId === "vercel")
+            ? locale === "es"
+              ? "Vercel no reemplaza tu sitio publicado cuando falla el build. Arregla el error local, corre npm run build y haz push de nuevo."
+              : "Vercel never replaces your live site on a broken build. Fix it locally, run npm run build, and push again."
+            : current.desc[locale]}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 14. MVP Pre-Launch Checklist Lab (Block 9 · Module 38)
+// ---------------------------------------------------------------------------
+
+const MVP_CHECKS = [
+  {
+    id: "typecheck",
+    es: "npm run typecheck pasó sin errores de tipos.",
+    en: "npm run typecheck passed cleanly.",
+  },
+  {
+    id: "tests",
+    es: "npm test y validate:content aprobaron todos los módulos.",
+    en: "npm test and validate:content passed all checks.",
+  },
+  {
+    id: "build",
+    es: "npm run build compiló limpio para producción.",
+    en: "npm run build compiled cleanly for production.",
+  },
+  {
+    id: "responsive",
+    es: "Revisé contraste en modo oscuro/claro y pantalla móvil (360 px).",
+    en: "Checked dark/light contrast and mobile layout (360 px).",
+  },
+  {
+    id: "secrets",
+    es: "Confirmé en git status que .env.local no está incluido.",
+    en: "Confirmed in git status that .env.local is excluded.",
+  },
+] as const;
+
+function MvpLaunchLab({ locale }: { locale: Locale }) {
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const completedCount = MVP_CHECKS.filter((c) => done[c.id]).length;
+  const ready = completedCount === MVP_CHECKS.length;
+
+  return (
+    <section
+      aria-labelledby="lab-mvp-heading"
+      className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3
+            id="lab-mvp-heading"
+            className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+          >
+            <Rocket className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <span>
+              {locale === "es"
+                ? "Checklist interactivo antes de lanzar tu MVP"
+                : "Interactive MVP pre-launch checklist"}
+            </span>
+          </h3>
+          <p className="text-xs text-text-secondary">
+            {locale === "es"
+              ? "Marca cada paso que verificarías antes de compartir tu primera versión."
+              : "Check off each step before sharing your first release."}
+          </p>
+        </div>
+
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-bold ${
+            ready
+              ? "border border-badge-success-border bg-badge-success-bg text-badge-success-text"
+              : "border border-badge-accent-border bg-badge-accent-bg text-badge-accent-text"
+          }`}
+        >
+          {ready
+            ? locale === "es"
+              ? "¡MVP listo para publicar!"
+              : "MVP ready to ship!"
+            : `${completedCount}/${MVP_CHECKS.length}`}
+        </span>
+      </div>
+
+      <div className="space-y-2">
+        {MVP_CHECKS.map((item) => (
+          <label
+            key={item.id}
+            className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border-subtle bg-bg-primary px-3.5 py-2 text-xs font-medium text-text-primary sm:text-sm"
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(done[item.id])}
+              onChange={(e) =>
+                setDone((prev) => ({ ...prev, [item.id]: e.target.checked }))
+              }
+              className="h-4 w-4 shrink-0 accent-[#0f766e]"
+            />
+            <span>{item[locale]}</span>
+          </label>
+        ))}
       </div>
     </section>
   );

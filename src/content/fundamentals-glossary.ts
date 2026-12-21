@@ -801,6 +801,158 @@ const RAW_SURVIVAL_TECH_GLOSSARY = [
     },
     example: 'perfil?.ciudad ?? "Sin ciudad"',
   },
+
+  // Bloque 9 — Del código local a una app publicada
+  {
+    id: "lockfile",
+    term: "lockfile (package-lock.json)",
+    pronunciation: "lók-fail",
+    category: "flujo",
+    meaning: {
+      es: "Archivo que congela las versiones exactas de cada librería instalada.",
+      en: "File pinning the exact version of every installed package.",
+    },
+    analogy: {
+      es: "La lista exacta de marcas que usaste en una receta para que siempre sepa igual.",
+      en: "Listing the exact brands in a recipe so it tastes identical everywhere.",
+    },
+    example: "package-lock.json / npm ci",
+  },
+  {
+    id: "worktree",
+    term: "worktree (git worktree)",
+    pronunciation: "uérk-tri",
+    category: "git",
+    meaning: {
+      es: "Segunda carpeta vinculada al mismo repositorio para trabajar en otra rama sin mezclar archivos.",
+      en: "A second working folder linked to the same repo for parallel branches.",
+    },
+    analogy: {
+      es: "Tener dos escritorios con dos cuadernos distintos del mismo proyecto.",
+      en: "Having two desks holding separate drafts of the same project.",
+    },
+    example: "git worktree list",
+  },
+  {
+    id: "conflict",
+    term: "conflict (conflicto Git)",
+    pronunciation: "cón-flikt",
+    category: "git",
+    meaning: {
+      es: "Aviso que aparece cuando dos ramas cambiaron exactamente la misma línea.",
+      en: "Notice shown when two branches modified the exact same line.",
+    },
+    analogy: {
+      es: "Dos editores proponiendo frases distintas para el mismo título.",
+      en: "Two editors rewriting the same headline differently.",
+    },
+    example: "<<<<<<< HEAD ... ======= ... >>>>>>>",
+  },
+  {
+    id: "primary-key",
+    term: "primary key (clave primaria)",
+    pronunciation: "prái-ma-ri ki",
+    category: "datos",
+    meaning: {
+      es: "Identificador único e irrepetible de cada fila en una tabla de base de datos.",
+      en: "Unique, non-repeating identifier for each row in a database table.",
+    },
+    analogy: {
+      es: "El número de cédula o pasaporte que distingue a cada persona.",
+      en: "A passport number uniquely identifying one person.",
+    },
+    example: "PRIMARY KEY (user_id, lesson_id)",
+  },
+  {
+    id: "foreign-key",
+    term: "foreign key (clave foránea)",
+    pronunciation: "fó-ren ki",
+    category: "datos",
+    meaning: {
+      es: "Columna que enlaza una fila con el ID único de otra tabla.",
+      en: "Column linking a row to another table's unique ID.",
+    },
+    analogy: {
+      es: "El número de socio anotado en cada boleta de préstamo.",
+      en: "A member ID written on every library loan slip.",
+    },
+    example: "user_id REFERENCES auth.users(id)",
+  },
+  {
+    id: "sql",
+    term: "SQL",
+    pronunciation: "es-kiú-el / sí-cuel",
+    category: "datos",
+    meaning: {
+      es: "Lenguaje estándar para consultar, insertar, editar y borrar datos en tablas relacionales.",
+      en: "Standard language to query, insert, update, and delete relational table rows.",
+    },
+    analogy: {
+      es: "El formulario de preguntas exactas que entiende el archivador digital.",
+      en: "Structured questions your digital filing cabinet answers instantly.",
+    },
+    example: "SELECT * FROM profiles LIMIT 5;",
+  },
+  {
+    id: "rls",
+    term: "RLS (Row Level Security)",
+    pronunciation: "ar-el-es",
+    category: "web",
+    meaning: {
+      es: "Reglas de seguridad por fila que deciden qué registros puede ver o cambiar cada usuario.",
+      en: "Per-row database rules controlling which records each user may read or write.",
+    },
+    analogy: {
+      es: "Un candado propio en cada casillero del gimnasio: tu llave solo abre el tuyo.",
+      en: "A personal lock on every gym locker: your key only opens yours.",
+    },
+    example: "USING (auth.uid() = user_id)",
+  },
+  {
+    id: "cookie",
+    term: "cookie / sesión",
+    pronunciation: "cú-ki",
+    category: "web",
+    meaning: {
+      es: "Pequeño dato que guarda el navegador para recordar tu sesión iniciada (HttpOnly para seguridad).",
+      en: "Small browser token remembering your signed-in session (HttpOnly for safety).",
+    },
+    analogy: {
+      es: "La manilla del concierto que demuestra que ya mostraste tu entrada.",
+      en: "A festival wristband proving you already checked in at the gate.",
+    },
+    example: "Set-Cookie: session=...; HttpOnly",
+  },
+  {
+    id: "devtools",
+    term: "DevTools (F12)",
+    pronunciation: "def-tuls",
+    category: "errores",
+    meaning: {
+      es: "Panel del navegador para leer errores (Console), peticiones (Network) y datos locales (Application).",
+      en: "Browser inspector for Console errors, Network requests, and local Application storage.",
+    },
+    analogy: {
+      es: "La caja de diagnóstico del mecánico que se conecta al auto para ver qué falla.",
+      en: "A mechanic's diagnostic scanner plugged right into your web app.",
+    },
+    example: "F12 -> Console / Network / Application",
+  },
+  {
+    id: "mvp",
+    term: "MVP (Producto Mínimo Viable)",
+    pronunciation: "em-vi-pi",
+    category: "flujo",
+    meaning: {
+      es: "La versión más pequeña y funcional que ya resuelve el problema principal para lanzar pronto.",
+      en: "The smallest working version that solves the core problem so you can launch early.",
+    },
+    analogy: {
+      es: "Construir primero una bicicleta que ruede bien antes de diseñar el auto de lujo.",
+      en: "Shipping a reliable bicycle first before building a luxury sports car.",
+    },
+    example: "v1 publicada en HTTPS para recibir feedback",
+  },
 ] as const;
 
 export const SURVIVAL_TECH_GLOSSARY: readonly TechGlossaryEntry[] =
