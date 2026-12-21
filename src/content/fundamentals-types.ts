@@ -26,7 +26,7 @@ export const FundamentalsLevelSchema = z.enum([
 ]);
 export type FundamentalsLevel = z.infer<typeof FundamentalsLevelSchema>;
 
-export const FundamentalsBlockIdSchema = z.number().int().min(0).max(7);
+export const FundamentalsBlockIdSchema = z.number().int().min(0).max(8);
 export type FundamentalsBlockId = z.infer<typeof FundamentalsBlockIdSchema>;
 
 export interface FundamentalsBlockMeta {
@@ -133,6 +133,18 @@ export const FUNDAMENTALS_BLOCKS: readonly FundamentalsBlockMeta[] = [
       en: "Data traps, secret hygiene and backups, usability/PWA design, and project maps.",
     },
   },
+  {
+    id: 8,
+    shortLabel: { es: "Bloque 8", en: "Block 8" },
+    title: {
+      es: "Código real del día a día",
+      en: "Real-world everyday code",
+    },
+    description: {
+      es: "Pseudocódigo, nombres claros, coerción, valores vacíos, textos, JSON real, try/catch, eventos/estado y async/await.",
+      en: "Pseudocode, clear naming, coercion, empty values, strings, real JSON, try/catch, events/state, and async/await.",
+    },
+  },
 ] as const;
 
 export const FundamentalsInteractiveLabKindSchema = z.enum([
@@ -144,6 +156,9 @@ export const FundamentalsInteractiveLabKindSchema = z.enum([
   "security_checklist_lab",
   "ux_pwa_lab",
   "project_map_lab",
+  "coercion_lab",
+  "events_state_lab",
+  "async_network_lab",
 ]);
 export type FundamentalsInteractiveLabKind = z.infer<
   typeof FundamentalsInteractiveLabKindSchema
@@ -356,7 +371,7 @@ export type FundamentalsModule = z.infer<typeof FundamentalsModuleSchema>;
 
 export const FundamentalsGuideSchema = z
   .array(FundamentalsModuleSchema)
-  .min(20)
+  .min(29)
   .superRefine((modules, ctx) => {
     const seenIds = new Set<string>();
     modules.forEach((mod, index) => {

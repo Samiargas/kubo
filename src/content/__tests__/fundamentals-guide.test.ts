@@ -59,12 +59,24 @@ const NEW_BLOCK_7_IDS = [
   "project-folder-map",
 ] as const;
 
+const NEW_BLOCK_8_IDS = [
+  "think-before-coding-pseudocode",
+  "reading-code-and-clear-naming",
+  "tricky-comparisons-type-coercion",
+  "empty-values-null-undefined-none",
+  "real-world-strings-clean-search-format",
+  "nested-data-and-real-json",
+  "handling-errors-try-catch-except",
+  "events-forms-and-screen-state",
+  "async-await-loading-network-errors",
+] as const;
+
 describe("FUNDAMENTALS_GUIDE schema and content", () => {
-  it("validates all ordered bilingual modules across Blocks 0..7", () => {
+  it("validates all ordered bilingual modules across Blocks 0..8", () => {
     const parsed = FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE);
     assert.equal(parsed.success, true);
-    assert.equal(FUNDAMENTALS_GUIDE.length, 20);
-    assert.equal(FUNDAMENTALS_BLOCKS.length, 8);
+    assert.equal(FUNDAMENTALS_GUIDE.length, 29);
+    assert.equal(FUNDAMENTALS_BLOCKS.length, 9);
 
     const allModules = getAllFundamentalsModules();
     assert.equal(allModules.length, FUNDAMENTALS_GUIDE.length);
@@ -75,7 +87,7 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       assert.equal(seenIds.has(mod.id), false);
       seenIds.add(mod.id);
 
-      assert.ok(mod.block >= 0 && mod.block <= 7);
+      assert.ok(mod.block >= 0 && mod.block <= 8);
       assert.ok(mod.title.es.trim().length > 0);
       assert.ok(mod.title.en.trim().length > 0);
       assert.ok(mod.subtitle.es.trim().length > 0);
@@ -204,12 +216,49 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
     }
   });
 
-  it("validates the survival tech English glossary (35–45 terms with required words)", () => {
+  it("includes the 9 new Block 8 modules (orders 21..29) with quick checks and interactive labs", () => {
+    const block8 = getFundamentalsModulesByBlock(8);
+    assert.equal(block8.length, 9);
+
+    NEW_BLOCK_8_IDS.forEach((id, idx) => {
+      const mod = getFundamentalsModuleById(id);
+      assert.ok(mod, `Missing Block 8 module "${id}"`);
+      assert.equal(mod.order, 21 + idx);
+      assert.equal(mod.block, 8);
+      assert.equal(mod.level, "practical");
+      assert.ok(mod.quickCheck);
+    });
+
+    for (const id of NEW_BLOCK_8_IDS.slice(0, 7)) {
+      const mod = getFundamentalsModuleById(id);
+      assert.ok(mod?.sandboxPresets);
+    }
+
+    for (const id of NEW_BLOCK_8_IDS.slice(7)) {
+      const mod = getFundamentalsModuleById(id);
+      assert.equal(mod?.comparator.kind, "command_response");
+    }
+
+    assert.equal(
+      getFundamentalsModuleById("tricky-comparisons-type-coercion")?.interactiveLab,
+      "coercion_lab",
+    );
+    assert.equal(
+      getFundamentalsModuleById("events-forms-and-screen-state")?.interactiveLab,
+      "events_state_lab",
+    );
+    assert.equal(
+      getFundamentalsModuleById("async-await-loading-network-errors")?.interactiveLab,
+      "async_network_lab",
+    );
+  });
+
+  it("validates the survival tech English glossary (including Block 8 terms)", () => {
     const parsed = TechGlossarySchema.safeParse(SURVIVAL_TECH_GLOSSARY);
     assert.equal(parsed.success, true);
     assert.ok(
-      SURVIVAL_TECH_GLOSSARY.length >= 35 &&
-        SURVIVAL_TECH_GLOSSARY.length <= 45,
+      SURVIVAL_TECH_GLOSSARY.length >= 45 &&
+        SURVIVAL_TECH_GLOSSARY.length <= 80,
     );
 
     const ids = new Set(SURVIVAL_TECH_GLOSSARY.map((e) => e.id));
@@ -233,15 +282,25 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       "bug",
       "parse",
       "render",
+      "pseudocode",
+      "coercion",
+      "none",
+      "json",
+      "try-catch",
+      "event",
+      "state",
+      "async-await",
+      "promise",
+      "fallback",
     ]) {
       assert.ok(ids.has(required), `Glossary missing required word "${required}"`);
     }
   });
 
   it("rejects invalid guide payloads via Zod", () => {
-    // Fewer than 20 modules
+    // Fewer than 29 modules
     assert.equal(
-      FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE.slice(0, 19))
+      FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE.slice(0, 28))
         .success,
       false,
     );

@@ -446,7 +446,7 @@ export function ProgressSettingsView({
                     }
                     className={`flex flex-col items-center justify-center rounded-xl border px-1 py-2.5 text-center ${
                       day.active && referenceDate
-                        ? "border-status-success/40 bg-status-success/15 text-status-success-text"
+                        ? "border-badge-success-border bg-badge-success-bg text-badge-success-text"
                         : "border-border-subtle bg-bg-primary text-text-secondary"
                     }`}
                   >
@@ -500,9 +500,9 @@ export function ProgressSettingsView({
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           status === "completed"
-                            ? "bg-status-success/15 text-status-success-text"
+                            ? "border border-badge-success-border bg-badge-success-bg text-badge-success-text"
                             : status === "in_progress"
-                              ? "bg-status-warning/15 text-status-warning-text"
+                              ? "border border-badge-warning-border bg-badge-warning-bg text-badge-warning-text"
                               : "bg-bg-elevated text-text-secondary"
                         }`}
                       >
@@ -576,7 +576,7 @@ export function ProgressSettingsView({
             </div>
 
             {/* Per-block independent progress summary */}
-            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {FUNDAMENTALS_BLOCKS.map((block) => {
                 const blockMods = fundamentalsModules.filter(
                   (m) => m.block === block.id,
@@ -643,7 +643,7 @@ export function ProgressSettingsView({
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           isDone
-                            ? "bg-status-success/15 text-status-success-text"
+                            ? "border border-badge-success-border bg-badge-success-bg text-badge-success-text"
                             : "bg-bg-elevated text-text-secondary"
                         }`}
                       >

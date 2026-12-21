@@ -12,10 +12,13 @@ import {
   Globe,
   HardDrive,
   Laptop,
+  Loader2,
   Lock,
   MemoryStick,
   RefreshCw,
+  RotateCcw,
   Search,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -24,6 +27,7 @@ import {
   Wifi,
   WifiOff,
   XCircle,
+  Zap,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -60,6 +64,12 @@ export function FundamentalsInteractiveLab({
       return <UxPwaLab locale={locale} />;
     case "project_map_lab":
       return <ProjectMapLab locale={locale} />;
+    case "coercion_lab":
+      return <CoercionLab locale={locale} />;
+    case "events_state_lab":
+      return <EventsStateLab locale={locale} />;
+    case "async_network_lab":
+      return <AsyncNetworkLab locale={locale} />;
   }
 }
 
@@ -1846,6 +1856,474 @@ function ProjectMapLab({ locale }: { locale: Locale }) {
           </code>{" "}
           ({layerInfo[activeQuiz.answer].title[locale]})
         </p>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 9. Type Coercion & Strict Equality Lab (Block 8 · Module 23)
+// ---------------------------------------------------------------------------
+
+const COERCION_CASES = [
+  {
+    id: "num-str",
+    label: '"5" vs 5',
+    looseExpr: '"5" == 5',
+    looseResult: "true",
+    strictExpr: '"5" === 5',
+    strictResult: "false",
+    safeExpr: 'Number("5") === 5',
+    safeResult: "true",
+    note: {
+      es: "Con == JavaScript convierte '5' en número sin avisar. Con === exige mismo tipo.",
+      en: "With == JavaScript silently turns '5' into a number. === checks type too.",
+    },
+  },
+  {
+    id: "zero-empty",
+    label: '0 vs ""',
+    looseExpr: '0 == ""',
+    looseResult: "true",
+    strictExpr: '0 === ""',
+    strictResult: "false",
+    safeExpr: '"" !== "" && Number("") === 0',
+    safeResult: "false",
+    note: {
+      es: "Trampa clásica: cadena vacía se vuelve 0 con ==. Usa === y valida si el campo viene vacío.",
+      en: "Classic trap: empty string turns into 0 under ==. Use === and guard blank inputs.",
+    },
+  },
+  {
+    id: "false-zero-str",
+    label: 'false vs "0"',
+    looseExpr: 'false == "0"',
+    looseResult: "true",
+    strictExpr: 'false === "0"',
+    strictResult: "false",
+    safeExpr: 'Boolean("0")',
+    safeResult: "true",
+    note: {
+      es: "Casi nadie espera que false == '0' sea true, mientras que cualquier texto no vacío es truthy.",
+      en: "Almost nobody expects false == '0' to be true, while any non-empty string is truthy.",
+    },
+  },
+  {
+    id: "null-undef",
+    label: "null vs undefined",
+    looseExpr: "null == undefined",
+    looseResult: "true",
+    strictExpr: "null === undefined",
+    strictResult: "false",
+    safeExpr: "valor == null",
+    safeResult: "true (si falta)",
+    note: {
+      es: "Ambos representan ausencia, pero === los distingue porque son tipos distintos.",
+      en: "Both mean empty, yet === keeps them distinct because their types differ.",
+    },
+  },
+  {
+    id: "nan-nan",
+    label: "NaN vs NaN",
+    looseExpr: "NaN == NaN",
+    looseResult: "false",
+    strictExpr: "NaN === NaN",
+    strictResult: "false",
+    safeExpr: 'Number.isNaN(Number("abc"))',
+    safeResult: "true",
+    note: {
+      es: "NaN nunca es igual ni a sí mismo. Para detectarlo usa siempre Number.isNaN().",
+      en: "NaN is never equal to itself. Always check it with Number.isNaN().",
+    },
+  },
+] as const;
+
+function CoercionLab({ locale }: { locale: Locale }) {
+  const [caseId, setCaseId] = useState<string>(COERCION_CASES[0].id);
+  const current =
+    COERCION_CASES.find((c) => c.id === caseId) ?? COERCION_CASES[0];
+
+  return (
+    <section
+      aria-labelledby="lab-coercion-heading"
+      className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="space-y-1">
+        <h3
+          id="lab-coercion-heading"
+          className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+        >
+          <Zap className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+          <span>
+            {locale === "es"
+              ? "Probador en vivo: == vs === vs conversión explícita"
+              : "Live tester: == vs === vs explicit conversion"}
+          </span>
+        </h3>
+        <p className="text-xs text-text-secondary">
+          {locale === "es"
+            ? "Elige una pareja de valores para ver qué responde JavaScript en cada caso."
+            : "Pick a pair to see what JavaScript returns in each comparison mode."}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {COERCION_CASES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={caseId === item.id}
+            onClick={() => setCaseId(item.id)}
+            className="studio-pill-3d min-h-9 rounded-lg px-3 py-1 font-mono text-xs font-bold"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div aria-live="polite" className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1.5 rounded-xl border border-badge-warning-border bg-bg-primary p-3.5">
+          <span className="inline-flex rounded-full border border-badge-warning-border bg-badge-warning-bg px-2 py-0.5 text-[10px] font-bold text-badge-warning-text">
+            {locale === "es" ? "Con coerción (==)" : "Loose (==)"}
+          </span>
+          <code className="block font-mono text-xs text-text-primary">
+            {current.looseExpr}
+          </code>
+          <p className="font-mono text-sm font-bold text-status-warning-text">
+            → {current.looseResult}
+          </p>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-badge-accent-border bg-surface-accent-tint p-3.5">
+          <span className="inline-flex rounded-full border border-badge-accent-border bg-badge-accent-bg px-2 py-0.5 text-[10px] font-bold text-badge-accent-text">
+            {locale === "es" ? "Estricto (===)" : "Strict (===)"}
+          </span>
+          <code className="block font-mono text-xs text-text-primary">
+            {current.strictExpr}
+          </code>
+          <p className="font-mono text-sm font-bold text-accent-text">
+            → {current.strictResult}
+          </p>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-badge-success-border bg-bg-primary p-3.5">
+          <span className="inline-flex rounded-full border border-badge-success-border bg-badge-success-bg px-2 py-0.5 text-[10px] font-bold text-badge-success-text">
+            {locale === "es" ? "Forma segura" : "Safe check"}
+          </span>
+          <code className="block font-mono text-xs text-text-primary">
+            {current.safeExpr}
+          </code>
+          <p className="font-mono text-sm font-bold text-status-success-text">
+            → {current.safeResult}
+          </p>
+        </div>
+      </div>
+
+      <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
+        {current.note[locale]}
+      </p>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 10. Events, Forms & Screen State Lab (Block 8 · Module 28)
+// ---------------------------------------------------------------------------
+
+function EventsStateLab({ locale }: { locale: Locale }) {
+  const [nameInput, setNameInput] = useState<string>("");
+  const [clicks, setClicks] = useState<number>(0);
+  const [greeting, setGreeting] = useState<string>("");
+  const [errorMsg, setErrorMsg] = useState<string>("");
+  const [lastEvent, setLastEvent] = useState<string>(
+    locale === "es" ? "Ninguno aún" : "None yet",
+  );
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const cleaned = nameInput.trim();
+    if (!cleaned) {
+      setErrorMsg(
+        locale === "es"
+          ? "Escribe tu nombre antes de enviar."
+          : "Type your name before submitting.",
+      );
+      setLastEvent("onSubmit (preventDefault) → validación fallida");
+      return;
+    }
+    setErrorMsg("");
+    setGreeting(locale === "es" ? `Hola, ${cleaned}` : `Hi, ${cleaned}`);
+    setLastEvent("onSubmit (preventDefault) → estado actualizado");
+  };
+
+  const handleIncrement = () => {
+    setClicks((c) => c + 1);
+    setLastEvent("onClick → cuenta + 1");
+  };
+
+  const handleReset = () => {
+    setNameInput("");
+    setClicks(0);
+    setGreeting("");
+    setErrorMsg("");
+    setLastEvent("onClick → estado reiniciado");
+  };
+
+  const liveStateJson = JSON.stringify(
+    { nombre: nameInput, clicks, saludo: greeting || null, error: errorMsg || null },
+    null,
+    2,
+  );
+
+  return (
+    <section
+      aria-labelledby="lab-events-heading"
+      className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="space-y-1">
+        <h3
+          id="lab-events-heading"
+          className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+        >
+          <Send className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+          <span>
+            {locale === "es"
+              ? "Simulador en vivo: Evento → Estado → Pantalla"
+              : "Live simulator: Event → State → Screen"}
+          </span>
+        </h3>
+        <p className="text-xs text-text-secondary">
+          {locale === "es"
+            ? "Prueba enviar vacío, escribir un nombre y sumar clics sin que se recargue la página."
+            : "Try submitting empty, typing a name, and incrementing clicks with zero page reloads."}
+        </p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-primary p-4">
+          <form onSubmit={handleSubmit} className="space-y-2.5">
+            <label
+              htmlFor="events-lab-name"
+              className="block text-xs font-bold text-text-primary"
+            >
+              {locale === "es" ? "Tu nombre" : "Your name"}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="events-lab-name"
+                type="text"
+                value={nameInput}
+                onChange={(e) => {
+                  setNameInput(e.target.value);
+                  setLastEvent("onChange → campo actualizado");
+                }}
+                placeholder={locale === "es" ? "Ej. Ana" : "e.g. Ana"}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-border-subtle bg-bg-surface px-3 text-sm text-text-primary placeholder:text-text-secondary/80"
+              />
+              <button
+                type="submit"
+                className="studio-btn-3d inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{locale === "es" ? "Enviar" : "Submit"}</span>
+              </button>
+            </div>
+            {errorMsg && (
+              <p className="rounded-lg border border-badge-error-border bg-badge-error-bg px-2.5 py-1.5 text-xs font-semibold text-badge-error-text">
+                {errorMsg}
+              </p>
+            )}
+            {greeting && !errorMsg && (
+              <p className="rounded-lg border border-badge-success-border bg-badge-success-bg px-2.5 py-1.5 text-xs font-bold text-badge-success-text">
+                {greeting}
+              </p>
+            )}
+          </form>
+
+          <div className="flex flex-wrap gap-2 border-t border-border-subtle pt-3">
+            <button
+              type="button"
+              onClick={handleIncrement}
+              className="studio-pill-3d inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold"
+            >
+              <span>+1 {locale === "es" ? "clic" : "click"}</span>
+              <span className="font-mono">({clicks})</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="studio-pill-3d inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{locale === "es" ? "Reiniciar" : "Reset"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          aria-live="polite"
+          className="space-y-2 rounded-xl border border-accent/35 bg-surface-accent-tint p-4"
+        >
+          <p className="text-[11px] font-bold uppercase tracking-wide text-accent-text">
+            {locale === "es" ? "Último evento" : "Latest event"}
+          </p>
+          <code className="block rounded-lg border border-border-subtle bg-bg-surface px-2.5 py-1.5 font-mono text-xs text-text-primary">
+            {lastEvent}
+          </code>
+          <p className="pt-1 text-[11px] font-bold uppercase tracking-wide text-text-secondary">
+            {locale === "es" ? "Estado actual (JSON)" : "Live state (JSON)"}
+          </p>
+          <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-2.5 font-mono text-[11px] text-text-primary">
+            <code>{liveStateJson}</code>
+          </pre>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 11. Async / Await, Loading & Network Error Lab (Block 8 · Module 29)
+// ---------------------------------------------------------------------------
+
+type AsyncScenario = "ok" | "http_404" | "offline";
+type AsyncPhase = "idle" | "loading" | "success" | "error";
+
+function AsyncNetworkLab({ locale }: { locale: Locale }) {
+  const [scenario, setScenario] = useState<AsyncScenario>("ok");
+  const [phase, setPhase] = useState<AsyncPhase>("idle");
+  const [detail, setDetail] = useState<string>("");
+
+  const simulateFetch = (nextScenario: AsyncScenario) => {
+    setScenario(nextScenario);
+    setPhase("loading");
+    setDetail(
+      locale === "es"
+        ? "await fetch('/api/perfil') — esperando respuesta sin congelar..."
+        : "await fetch('/api/perfil') — waiting without freezing UI...",
+    );
+    window.setTimeout(() => {
+      if (nextScenario === "ok") {
+        setPhase("success");
+        setDetail('{ "nombre": "Ana", "progreso": 68 } · finally: loading = false');
+      } else if (nextScenario === "http_404") {
+        setPhase("error");
+        setDetail(
+          locale === "es"
+            ? "res.ok === false (HTTP 404) → throw new Error(...) · finally: loading = false"
+            : "res.ok === false (HTTP 404) → throw new Error(...) · finally: loading = false",
+        );
+      } else {
+        setPhase("error");
+        setDetail(
+          locale === "es"
+            ? "catch (err): Sin conexión a Internet · finally: loading = false"
+            : "catch (err): Offline / network error · finally: loading = false",
+        );
+      }
+    }, 550);
+  };
+
+  const phaseMeta =
+    phase === "loading"
+      ? {
+          label: "loading",
+          className:
+            "border border-badge-accent-border bg-badge-accent-bg text-badge-accent-text",
+        }
+      : phase === "success"
+        ? {
+            label: "success",
+            className:
+              "border border-badge-success-border bg-badge-success-bg text-badge-success-text",
+          }
+        : phase === "error"
+          ? {
+              label: "error",
+              className:
+                "border border-badge-error-border bg-badge-error-bg text-badge-error-text",
+            }
+          : {
+              label: "idle",
+              className:
+                "border border-border-subtle bg-bg-elevated text-text-primary",
+            };
+
+  return (
+    <section
+      aria-labelledby="lab-async-heading"
+      className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="space-y-1">
+        <h3
+          id="lab-async-heading"
+          className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+        >
+          <Globe className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+          <span>
+            {locale === "es"
+              ? "Simulador de estados: idle → loading → success / error"
+              : "State simulator: idle → loading → success / error"}
+          </span>
+        </h3>
+        <p className="text-xs text-text-secondary">
+          {locale === "es"
+            ? "Dispara una petición simulada y observa cómo finally siempre apaga el estado de carga."
+            : "Trigger a mock request and watch finally always clear the loading state."}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: "ok", es: "Simular 200 OK", en: "Simulate 200 OK" },
+            { id: "http_404", es: "Simular 404 (res.ok)", en: "Simulate 404 (res.ok)" },
+            { id: "offline", es: "Simular sin red", en: "Simulate offline" },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            disabled={phase === "loading"}
+            aria-pressed={scenario === item.id && phase !== "idle"}
+            onClick={() => simulateFetch(item.id)}
+            className={
+              item.id === "ok"
+                ? "studio-btn-3d inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold disabled:opacity-60"
+                : "studio-pill-3d inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-60"
+            }
+          >
+            {phase === "loading" && scenario === item.id && (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            )}
+            <span>{item[locale]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div
+        aria-live="polite"
+        className="space-y-2.5 rounded-xl border border-border-subtle bg-bg-primary p-4"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-text-secondary">
+            {locale === "es" ? "Estado actual:" : "Current state:"}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${phaseMeta.className}`}
+          >
+            {phase === "loading" && (
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+            )}
+            {phaseMeta.label}
+          </span>
+        </div>
+        <code className="block overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface px-3 py-2 font-mono text-xs text-text-primary">
+          {detail ||
+            (locale === "es"
+              ? "Pulsa un botón arriba para iniciar fetch()."
+              : "Tap a button above to start fetch().")}
+        </code>
       </div>
     </section>
   );

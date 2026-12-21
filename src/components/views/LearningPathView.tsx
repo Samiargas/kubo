@@ -184,6 +184,10 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
     () => fundamentalsModules.filter((m) => m.block === 7).length,
     [fundamentalsModules],
   );
+  const block8Count = useMemo(
+    () => fundamentalsModules.filter((m) => m.block === 8).length,
+    [fundamentalsModules],
+  );
 
   return (
     <AppShell>
@@ -206,7 +210,7 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                   className="h-20 w-20 sm:h-24 sm:w-24"
                 />
                 <div className="min-w-0 space-y-1">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-accent/12 px-3 py-1 text-xs font-semibold text-accent-text">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-badge-accent-border bg-badge-accent-bg px-3 py-1 text-xs font-semibold text-badge-accent-text">
                     <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>
                       {locale === "es"
@@ -278,7 +282,7 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
 
           {/* Tile 2: Continue where you left off */}
           {continueTarget && (
-            <div className="studio-bento-tile flex flex-col justify-between gap-4 rounded-2xl border-accent/40 bg-accent/5 p-5 sm:p-6 md:col-span-5">
+            <div className="studio-bento-tile flex flex-col justify-between gap-4 rounded-2xl border-accent/40 bg-surface-accent-tint p-5 sm:p-6 md:col-span-5">
               <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-accent-text">
                   {continueTarget.hasPriorActivity
@@ -320,11 +324,11 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
             </div>
           )}
 
-          {/* Tile 3: Fundamentals (Bloque 0 .. Bloque 7) */}
+          {/* Tile 3: Fundamentals (Bloque 0 .. Bloque 8) */}
           <div className="studio-bento-tile flex flex-col justify-between gap-4 rounded-2xl p-5 sm:p-6 md:col-span-8">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent-text">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-badge-accent-border bg-badge-accent-bg px-2.5 py-0.5 text-[11px] font-bold text-badge-accent-text">
                   <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     {locale === "es"
@@ -346,8 +350,8 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                   </h2>
                   <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
                     {locale === "es"
-                      ? "Incluye Bloque 0 (rutas, Internet, terminal sin miedo e inglés técnico), base de código, Git/APIs y Bloque 7 (trampas de datos, seguridad, diseño PWA y mapas)."
-                      : "Includes Block 0 (paths, Internet, fearless terminal, tech English), coding core, Git/APIs, and Block 7 (data traps, security, PWA design, and project maps)."}
+                      ? "Incluye Bloque 0 (rutas, Internet, terminal sin miedo e inglés técnico), base de código, Bloque 7 (seguridad, diseño PWA y mapas) y Bloque 8 (JSON, try/catch, eventos y async/await)."
+                      : "Includes Block 0 (paths, Internet, fearless terminal, tech English), coding core, Block 7 (security, PWA design, project maps), and Block 8 (JSON, try/catch, events, and async/await)."}
                   </p>
                 </div>
 
@@ -390,6 +394,17 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                     {locale === "es"
                       ? `Bloque 7 · Criterio práctico (${block7Count})`
                       : `Block 7 · Practical (${block7Count})`}
+                  </span>
+                </Link>
+                <Link
+                  href="/fundamentals?module=think-before-coding-pseudocode"
+                  className="studio-pill-3d inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                >
+                  <Code2 className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                  <span>
+                    {locale === "es"
+                      ? `Bloque 8 · Código real (${block8Count})`
+                      : `Block 8 · Real code (${block8Count})`}
                   </span>
                 </Link>
               </div>
@@ -514,14 +529,14 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                   ? {
                       label: locale === "es" ? "Completada" : "Completed",
                       className:
-                        "bg-status-success/15 text-status-success-text",
+                        "border border-badge-success-border bg-badge-success-bg text-badge-success-text",
                       cta: locale === "es" ? "Repasar" : "Review",
                     }
                   : status === "in_progress"
                     ? {
                         label: locale === "es" ? "En progreso" : "In progress",
                         className:
-                          "bg-status-warning/15 text-status-warning-text",
+                          "border border-badge-warning-border bg-badge-warning-bg text-badge-warning-text",
                         cta: locale === "es" ? "Continuar" : "Continue",
                       }
                     : {
@@ -540,11 +555,11 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                     <span
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold sm:h-10 sm:w-10 sm:text-sm ${
                         status === "completed"
-                          ? "border-status-success bg-status-success/15 text-status-success-text"
+                          ? "border-badge-success-border bg-badge-success-bg text-badge-success-text"
                           : status === "in_progress"
-                            ? "border-status-warning bg-status-warning/15 text-status-warning-text"
+                            ? "border-badge-warning-border bg-badge-warning-bg text-badge-warning-text"
                             : isContinueTarget
-                              ? "border-accent bg-accent/15 text-accent-text"
+                              ? "border-accent bg-surface-accent-tint text-accent-text"
                               : "border-border-subtle bg-bg-surface text-text-secondary"
                       }`}
                     >
@@ -580,7 +595,7 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                         {statusMeta.label}
                       </span>
 
-                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-semibold text-accent-text">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-badge-accent-border bg-badge-accent-bg px-2.5 py-0.5 text-[11px] font-semibold text-badge-accent-text">
                         <WidgetIcon
                           className="h-3 w-3 shrink-0"
                           aria-hidden="true"

@@ -24,7 +24,7 @@ export type TechGlossaryEntry = z.infer<typeof TechGlossaryEntrySchema>;
 export const TechGlossarySchema = z
   .array(TechGlossaryEntrySchema)
   .min(35)
-  .max(45)
+  .max(80)
   .superRefine((entries, ctx) => {
     const seen = new Set<string>();
     entries.forEach((entry, index) => {
@@ -648,6 +648,158 @@ const RAW_SURVIVAL_TECH_GLOSSARY = [
       en: "A circuit breaker tripping so things stop safely.",
     },
     example: "La app se cerró inesperadamente",
+  },
+
+  // Bloque 8 — Código real del día a día
+  {
+    id: "pseudocode",
+    term: "pseudocódigo (pseudocode)",
+    pronunciation: "siu-do-cóud",
+    category: "flujo",
+    meaning: {
+      es: "Borrador de pasos en lenguaje cotidiano antes de escribir código real.",
+      en: "A plain-language draft of steps before writing real code.",
+    },
+    analogy: {
+      es: "El boceto en servilleta antes de empezar a construir un mueble.",
+      en: "A napkin sketch drawn before picking up any power tools.",
+    },
+    example: "SI subtotal <= 0 -> DEVOLVER 0",
+  },
+  {
+    id: "coercion",
+    term: "coercion (coerción)",
+    pronunciation: "co-ér-shon",
+    category: "datos",
+    meaning: {
+      es: "Conversión automática de un tipo de dato a otro (como número a texto).",
+      en: "Automatic conversion from one data type to another (like number to text).",
+    },
+    analogy: {
+      es: "Que un mesero asuma 'agua' cuando no dijiste qué bebida querías.",
+      en: "A waiter guessing what drink you meant without asking first.",
+    },
+    example: '0 == "" // true en JS por coerción',
+  },
+  {
+    id: "none",
+    term: "None",
+    pronunciation: "nan",
+    category: "datos",
+    meaning: {
+      es: "Valor vacío explícito usado en Python y Rust (equivalente conceptual a null).",
+      en: "Explicit empty value used in Python and Rust (similar in role to null).",
+    },
+    analogy: {
+      es: "Un casillero etiquetado oficialmente como 'vacío por ahora'.",
+      en: "A locker officially tagged 'empty for now'.",
+    },
+    example: "usuario = None",
+  },
+  {
+    id: "json",
+    term: "JSON",
+    pronunciation: "yéi-son",
+    category: "datos",
+    meaning: {
+      es: "Formato de texto ligero con llaves y comillas dobles para intercambiar datos en la web.",
+      en: "Lightweight text format with braces and double quotes for web data exchange.",
+    },
+    analogy: {
+      es: "La caja estándar de envíos que entienden todos los correos del mundo.",
+      en: "A standard shipping box every postal service knows how to read.",
+    },
+    example: '{ "nombre": "Ana", "activo": true }',
+  },
+  {
+    id: "try-catch",
+    term: "try / catch / except",
+    pronunciation: "trai / cach / ik-sépt",
+    category: "errores",
+    meaning: {
+      es: "Bloque que intenta una operación riesgosa y atrapa errores sin cerrar la app.",
+      en: "A block that attempts risky work and handles errors without crashing.",
+    },
+    analogy: {
+      es: "Una red de seguridad debajo del trapecista.",
+      en: "A safety net stretched beneath a trapeze artist.",
+    },
+    example: "try { JSON.parse(x); } catch (e) { ... }",
+  },
+  {
+    id: "event",
+    term: "event (evento)",
+    pronunciation: "i-vént",
+    category: "web",
+    meaning: {
+      es: "Aviso que dispara el navegador cuando la persona hace clic, escribe o envía un formulario.",
+      en: "Signal fired by the browser when someone clicks, types, or submits a form.",
+    },
+    analogy: {
+      es: "El timbre de la puerta que suena cuando alguien lo presiona.",
+      en: "A doorbell ringing when a visitor presses it.",
+    },
+    example: "onSubmit={handleSubmit}",
+  },
+  {
+    id: "state",
+    term: "state (estado)",
+    pronunciation: "stéit",
+    category: "flujo",
+    meaning: {
+      es: "Datos vivos que recuerda la interfaz y que actualizan la pantalla al cambiar.",
+      en: "Live data remembered by the UI that refreshes the screen when updated.",
+    },
+    analogy: {
+      es: "El marcador de un partido: cada punto cambia lo que ve la tribuna.",
+      en: "A live scoreboard: each point updates what the crowd sees.",
+    },
+    example: "const [cuenta, setCuenta] = useState(0);",
+  },
+  {
+    id: "async-await",
+    term: "async / await",
+    pronunciation: "éi-sink / a-uéit",
+    category: "web",
+    meaning: {
+      es: "Palabras clave para esperar tareas lentas (como fetch) sin congelar la pantalla.",
+      en: "Keywords for waiting on slow work (like fetch) without freezing the screen.",
+    },
+    analogy: {
+      es: "Pedir café y seguir leyendo hasta que te llamen por tu nombre.",
+      en: "Ordering coffee and scrolling your phone until your name is called.",
+    },
+    example: 'const res = await fetch("/api/perfil");',
+  },
+  {
+    id: "promise",
+    term: "Promise (promesa)",
+    pronunciation: "pró-mis",
+    category: "web",
+    meaning: {
+      es: "Objeto que representa un resultado futuro: todavía pendiente, cumplido o rechazado.",
+      en: "Object representing a future value: pending, fulfilled, or rejected.",
+    },
+    analogy: {
+      es: "El localizador vibrador que te entregan al pedir comida.",
+      en: "The buzzer pager handed to you after placing a food order.",
+    },
+    example: "Promise { <pending> }",
+  },
+  {
+    id: "fallback",
+    term: "fallback (respaldo)",
+    pronunciation: "fól-bak",
+    category: "errores",
+    meaning: {
+      es: "Plan B seguro que se muestra o devuelve cuando falta un dato o falla algo.",
+      en: "Safe Plan B displayed or returned when data is missing or something fails.",
+    },
+    analogy: {
+      es: "Tener una linterna cargada por si se corta la luz.",
+      en: "Keeping a charged flashlight ready in case the power drops.",
+    },
+    example: 'perfil?.ciudad ?? "Sin ciudad"',
   },
 ] as const;
 

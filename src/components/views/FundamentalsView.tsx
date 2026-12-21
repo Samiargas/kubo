@@ -408,8 +408,8 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                 <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {locale === "es"
-                    ? `Bloque 0 al Bloque ${blockProgressStats.length - 1} · ${modules.length} módulos`
-                    : `Block 0 to Block ${blockProgressStats.length - 1} · ${modules.length} modules`}
+                    ? `Bloque 0 al Bloque ${blockProgressStats[blockProgressStats.length - 1]?.block.id ?? 0} · ${modules.length} módulos`
+                    : `Block 0 to Block ${blockProgressStats[blockProgressStats.length - 1]?.block.id ?? 0} · ${modules.length} modules`}
                 </span>
               </div>
 
@@ -424,8 +424,8 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
 
               <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
                 {locale === "es"
-                  ? "Estudio guiado para principiantes totales y bases profesionales: desde rutas, Internet y terminal sin miedo hasta lógica, Git, seguridad, diseño PWA y arquitectura."
-                  : "A guided path for complete beginners through pro foundations: from paths, Internet, and fearless terminal to logic, Git, security, PWA design, and architecture."}
+                  ? "Estudio guiado para principiantes totales y código real del día a día: desde rutas, Internet y terminal sin miedo hasta seguridad, PWA, JSON, try/catch, eventos y async/await."
+                  : "A guided path from complete beginner to everyday code: from paths, Internet, and fearless terminal to security, PWA, JSON, try/catch, events, and async/await."}
               </p>
             </div>
 
@@ -493,8 +493,8 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   locale === "es"
-                    ? "Buscar tema (ej. localhost, .gitignore, Ctrl + C, RAM, glosario, fechas)..."
-                    : "Search topic (e.g. localhost, .gitignore, Ctrl + C, RAM, glossary, dates)..."
+                    ? "Buscar tema (ej. localhost, .gitignore, JSON, try/catch, async/await, glosario)..."
+                    : "Search topic (e.g. localhost, .gitignore, JSON, try/catch, async/await, glossary)..."
                 }
                 className="h-11 w-full rounded-xl border border-border-subtle bg-bg-primary pr-10 pl-9 text-sm text-text-primary placeholder:text-text-secondary/80"
               />
@@ -570,7 +570,7 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
           </div>
 
           {/* Independent progress bars per block */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {blockProgressStats.map(({ block, done, total, percent }) => {
               const isSelected = selectedBlock === block.id;
               return (
@@ -928,7 +928,7 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                     )}
                 </section>
 
-                {/* Dedicated Interactive Lab (Bloque 0 & Bloque 7) */}
+                {/* Dedicated Interactive Lab (Bloques 0, 7 y 8) */}
                 {activeModule.interactiveLab && (
                   <FundamentalsInteractiveLab
                     kind={activeModule.interactiveLab}
