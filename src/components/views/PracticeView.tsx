@@ -15,6 +15,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Terminal,
+  WifiOff,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -25,6 +26,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { AppShell, useAppPreferences } from "@/components/shell";
 import { CodeEditorSkeleton } from "@/components/workspace/WorkspaceSkeletons";
@@ -41,17 +43,23 @@ import {
   getLanguageCatalogEntry,
   getWidgetBadgeLabel,
 } from "@/lib/content/language-catalog";
-import type {
-  ExecutionPreviewMetadata,
-  LanguagePackManifest,
-  LanguagePackStatus,
+import {
+  type ExecutionPreviewMetadata,
+  type LanguagePackManifest,
+  type LanguagePackStatus,
+  type PyodideLoadProgress,
+  SSR_IDLE_PYODIDE_PROGRESS,
+  validateSourceSize,
 } from "@/lib/execution";
 import {
   getLessonDisplayStatus,
   getProgressRepository,
   makeSandboxDraftKey,
 } from "@/lib/storage";
-import { getWorkspaceExecutionEngine } from "@/lib/workspace/lesson-runner";
+import {
+  getWorkspaceExecutionEngine,
+  getWorkspacePyodideRunner,
+} from "@/lib/workspace/lesson-runner";
 
 const DynamicCodeEditor = dynamic(
   () =>
@@ -115,11 +123,52 @@ function PackStatusIcon({
   }
 }
 
+function subscribePyodideState(callback: () => void): () => void {
+  const runner = getWorkspacePyodideRunner();
+  return runner ? runner.subscribeLoadState(callback) : () => {};
+}
+
+function getPyodideSnapshot(): Readonly<PyodideLoadProgress> {
+  return (
+    getWorkspacePyodideRunner()?.getLoadStateSnapshot() ??
+    SSR_IDLE_PYODIDE_PROGRESS
+  );
+}
+
+function getPyodideServerSnapshot(): Readonly<PyodideLoadProgress> {
+  return SSR_IDLE_PYODIDE_PROGRESS;
+}
+
 function getPrimaryActionLabel(
   pack: LanguagePackManifest,
   locale: Locale,
   isRunning: boolean,
+  pyodideProgress?: Readonly<PyodideLoadProgress>,
 ): string {
+  if (pack.runner === "pyodide_lazy" && pack.honest_metadata.ready_for_execution) {
+    if (isRunning && pyodideProgress?.stage === "downloading") {
+      return locale === "es"
+        ? `Descargando Python (${pyodideProgress.percent}%)...`
+        : `Downloading Python (${pyodideProgress.percent}%)...`;
+    }
+    if (isRunning && pyodideProgress?.stage === "initializing") {
+      return locale === "es"
+        ? "Inicializando Python..."
+        : "Initializing Python...";
+    }
+    if (isRunning) {
+      return locale === "es" ? "Ejecutando..." : "Running...";
+    }
+    if (pyodideProgress?.stage === "ready") {
+      return locale === "es"
+        ? "Ejecutar Python en navegador"
+        : "Run Python in browser";
+    }
+    const mb = pack.honest_metadata.initial_download_mb ?? 14;
+    return locale === "es"
+      ? `Descargar y ejecutar Python (~${mb} MB)`
+      : `Download & run Python (~${mb} MB)`;
+  }
   if (isRunning) {
     return locale === "es" ? "Ejecutando..." : "Running...";
   }
@@ -133,8 +182,13 @@ function getPrimaryActionLabel(
 }
 
 export function PracticeView({ lessons, packs }: PracticeViewProps) {
-  const { preferences } = useAppPreferences();
+  const { preferences, isOnline } = useAppPreferences();
   const locale = preferences.locale;
+  const pyodideProgress = useSyncExternalStore(
+    subscribePyodideState,
+    getPyodideSnapshot,
+    getPyodideServerSnapshot,
+  );
   const searchParams = useSearchParams();
   const requestedLang = searchParams.get("lang");
 
@@ -341,6 +395,40 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
 
     try {
       const engine = getWorkspaceExecutionEngine();
+
+      // For lazy Python, validate size and load Pyodide BEFORE consuming rate-limit quota
+      if (
+        activePack.runner === "pyodide_lazy" &&
+        activePack.honest_metadata.ready_for_execution
+      ) {
+        const sizeCheck = validateSourceSize(
+          sandboxCode,
+          activePack.limits.source_max_kb,
+        );
+        if (sizeCheck.valid) {
+          const pyRunner = getWorkspacePyodideRunner(engine);
+          if (pyRunner && !pyRunner.isReady()) {
+            const loadState = await pyRunner.prepare({ confirmDownload: true });
+            if (loadState.stage !== "ready") {
+              setHonestNotice(loadState.message);
+              setResult({
+                status: "runtime_error",
+                stdout: "",
+                stderr: `${loadState.message.es} / ${loadState.message.en}`,
+                exitCode: null,
+                durationMs: 0,
+                truncated: false,
+                testResults: [],
+                passedTests: 0,
+                totalTests: 0,
+                executedAt: new Date().toISOString(),
+              });
+              return;
+            }
+          }
+        }
+      }
+
       const response = await engine.execute({
         language_id: activePack.language_id,
         code: sandboxCode,
@@ -575,11 +663,91 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
                       ~{activePack.honest_metadata.initial_download_mb} MB
                     </span>
                   )}
+                {activePack.runner === "pyodide_lazy" &&
+                  activePack.honest_metadata.ready_for_execution && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        pyodideProgress.stage === "ready"
+                          ? "bg-status-success/15 text-status-success-text"
+                          : pyodideProgress.stage === "downloading" ||
+                              pyodideProgress.stage === "initializing"
+                            ? "bg-accent/15 text-accent-text"
+                            : "bg-bg-elevated text-text-secondary"
+                      }`}
+                    >
+                      {pyodideProgress.stage === "ready"
+                        ? locale === "es"
+                          ? "Listo en navegador"
+                          : "Ready in browser"
+                        : pyodideProgress.stage === "downloading"
+                          ? locale === "es"
+                            ? `Descargando ${pyodideProgress.percent}%`
+                            : `Downloading ${pyodideProgress.percent}%`
+                          : pyodideProgress.stage === "initializing"
+                            ? locale === "es"
+                              ? "Inicializando..."
+                              : "Initializing..."
+                            : pyodideProgress.stage === "offline" || !isOnline
+                              ? locale === "es"
+                                ? "Sin conexión · descarga pendiente"
+                                : "Offline · download pending"
+                              : locale === "es"
+                                ? "Pendiente de descarga"
+                                : "Pending download"}
+                    </span>
+                  )}
               </div>
 
               <p className="mt-2 leading-relaxed text-text-primary">
                 {activePack.honest_metadata.notice[locale]}
               </p>
+
+              {activePack.runner === "pyodide_lazy" &&
+                activePack.honest_metadata.ready_for_execution &&
+                (pyodideProgress.stage === "downloading" ||
+                  pyodideProgress.stage === "initializing") && (
+                  <div className="mt-2.5 space-y-1.5">
+                    <div
+                      role="progressbar"
+                      aria-label={
+                        locale === "es"
+                          ? "Progreso de descarga de Pyodide"
+                          : "Pyodide download progress"
+                      }
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pyodideProgress.percent}
+                      className="h-2 w-full overflow-hidden rounded-full bg-bg-elevated"
+                    >
+                      <div
+                        className="h-full rounded-full bg-accent-solid transition-all duration-150"
+                        style={{
+                          width: `${Math.max(4, pyodideProgress.percent)}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      {pyodideProgress.message[locale]}
+                    </p>
+                  </div>
+                )}
+
+              {activePack.runner === "pyodide_lazy" &&
+                activePack.honest_metadata.ready_for_execution &&
+                !isOnline &&
+                pyodideProgress.stage !== "ready" && (
+                  <p className="mt-2 inline-flex items-start gap-1.5 rounded-lg bg-status-warning/15 px-2.5 py-1.5 text-[11px] text-text-primary">
+                    <WifiOff
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-warning-text"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {locale === "es"
+                        ? `Sin conexión a internet: necesitas conexión la primera vez para descargar Pyodide (~${activePack.honest_metadata.initial_download_mb ?? 14} MB). Después funcionará offline.`
+                        : `No internet connection: you need to be online once to download Pyodide (~${activePack.honest_metadata.initial_download_mb ?? 14} MB). It will work offline afterwards.`}
+                    </span>
+                  </p>
+                )}
 
               <dl className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-text-secondary">
                 <div>
@@ -708,7 +876,14 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
                   <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                 )}
                 <span>
-                  {getPrimaryActionLabel(activePack, locale, isRunning)}
+                  {getPrimaryActionLabel(
+                    activePack,
+                    locale,
+                    isRunning,
+                    activePack.runner === "pyodide_lazy"
+                      ? pyodideProgress
+                      : undefined,
+                  )}
                 </span>
               </button>
             </div>
@@ -744,8 +919,8 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
               {!result && !preview && (
                 <p className="text-xs text-text-secondary">
                   {locale === "es"
-                    ? "Pulsa el botón principal para ejecutar código local (JavaScript), renderizar la vista previa (HTML/CSS) o comprobar el estado real de este paquete."
-                    : "Press the primary button to run local code (JavaScript), render preview (HTML/CSS), or check this pack's real execution status."}
+                    ? "Pulsa el botón principal para ejecutar código local (JavaScript o Python con Pyodide bajo demanda), renderizar la vista previa (HTML/CSS) o comprobar el estado real de este paquete."
+                    : "Press the primary button to run local code (JavaScript or on-demand Python via Pyodide), render preview (HTML/CSS), or check this pack's real execution status."}
                 </p>
               )}
 
@@ -806,7 +981,7 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
 
               {result &&
                 preview?.kind !== "html_css_iframe" &&
-                activePack.status === "local_instant" && (
+                activePack.honest_metadata.ready_for_execution && (
                   <div className="space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold">
                       {result.status === "passed" ? (
@@ -858,9 +1033,13 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
 
                     {!result.stdout && !result.stderr && (
                       <p className="font-mono text-xs text-text-secondary">
-                        {locale === "es"
-                          ? "(Sin salida impresa. Usa console.log(...) para mostrar resultados.)"
-                          : "(No output printed. Use console.log(...) to print results.)"}
+                        {activePack.language_id === "python"
+                          ? locale === "es"
+                            ? "(Sin salida impresa. Usa print(...) para mostrar resultados.)"
+                            : "(No output printed. Use print(...) to print results.)"
+                          : locale === "es"
+                            ? "(Sin salida impresa. Usa console.log(...) para mostrar resultados.)"
+                            : "(No output printed. Use console.log(...) to print results.)"}
                       </p>
                     )}
 

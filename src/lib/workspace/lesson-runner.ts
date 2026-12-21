@@ -13,6 +13,10 @@ import {
   type ExecutionEngine,
   type JavaScriptWorkerRunner,
   type LanguagePackManifest,
+  type PyodideLoadProgress,
+  type PythonPyodideRunner,
+  type RunnerExecutionOutput,
+  validateSourceSize,
 } from "@/lib/execution";
 
 export interface LessonRunResponse {
@@ -22,6 +26,7 @@ export interface LessonRunResponse {
   rateLimited: boolean;
   retryAfterMs?: number;
   honestNotice?: LocalizedText;
+  runtimeProgress?: PyodideLoadProgress;
   /**
    * Per-test stdout/stderr map keyed by `testCase.id` so the UI can inspect
    * each test case cleanly.
@@ -38,14 +43,58 @@ export function getWorkspaceExecutionEngine(): ExecutionEngine {
   return sharedEngine;
 }
 
+export function getWorkspacePyodideRunner(
+  engine?: ExecutionEngine,
+): PythonPyodideRunner | undefined {
+  const target = engine ?? getWorkspaceExecutionEngine();
+  return target.getRunner<PythonPyodideRunner>("pyodide_lazy");
+}
+
+function buildPreRunNoticeResponse(params: {
+  pack: LanguagePackManifest;
+  totalTests: number;
+  notice: LocalizedText;
+  status: ExecutionResult["status"];
+  exitCode: number | null;
+  runtimeProgress?: PyodideLoadProgress;
+  rateLimited?: boolean;
+  retryAfterMs?: number;
+}): LessonRunResponse {
+  return {
+    result: ExecutionResultSchema.parse({
+      status: params.status,
+      stdout: "",
+      stderr:
+        params.status === "compile_error"
+          ? params.notice.es
+          : `${params.notice.es} / ${params.notice.en}`,
+      exitCode: params.exitCode,
+      durationMs: 0,
+      truncated: false,
+      testResults: [],
+      passedTests: 0,
+      totalTests: params.totalTests,
+      executedAt: new Date().toISOString(),
+    }),
+    pack: params.pack,
+    cacheHit: false,
+    rateLimited: params.rateLimited ?? false,
+    retryAfterMs: params.retryAfterMs,
+    honestNotice: params.status === "compile_error" ? undefined : params.notice,
+    runtimeProgress: params.runtimeProgress,
+    testLogs: {},
+  };
+}
+
 /**
  * Executes a universal lesson for the selected adapter language.
  *
- * - For `javascript` (`local_instant`): checks SHA-256 hash cache and consumes
- *   1 rate-limit token for the entire test suite, then executes every `TestCase`
- *   in its own isolated Web Worker with `tc.input` as `stdin`.
- * - For `python` (`local_on_demand`) and `rust` (`server_sandbox`): delegates
- *   honestly to `ExecutionEngine` so status/notices remain truthful.
+ * - For `javascript` (`local_instant`) and `python` (`local_on_demand` with
+ *   Pyodide): validates `source_max_kb`, checks SHA-256 hash cache, lazily
+ *   loads Pyodide on first Python run, consumes 1 rate-limit token for the
+ *   entire test suite, and executes every `TestCase` with `tc.input` as `stdin`.
+ * - For `rust` (`server_sandbox`): delegates honestly to `ExecutionEngine` so
+ *   status/notices remain truthful.
  */
 export async function executeUniversalLesson(params: {
   lesson: UniversalLesson;
@@ -54,6 +103,7 @@ export async function executeUniversalLesson(params: {
   customStdin?: string;
   bypassCache?: boolean;
   engine?: ExecutionEngine;
+  onRuntimeProgress?: (progress: PyodideLoadProgress) => void;
 }): Promise<LessonRunResponse> {
   const engine = params.engine ?? getWorkspaceExecutionEngine();
   const pack = engine.getPack(params.language);
@@ -62,8 +112,12 @@ export async function executeUniversalLesson(params: {
     throw new Error(`Language pack "${params.language}" is not registered.`);
   }
 
-  // Non-local-instant packs (Python lazy / Rust remote) delegate directly to engine
-  if (pack.runner !== "js_worker") {
+  const isLocalSuiteRunner =
+    (pack.runner === "js_worker" || pack.runner === "pyodide_lazy") &&
+    pack.honest_metadata.ready_for_execution;
+
+  // Non-local-runnable packs (e.g. Rust remote sandbox) delegate directly to engine
+  if (!isLocalSuiteRunner) {
     const response: EngineExecutionResponse = await engine.execute({
       language_id: params.language,
       code: params.code,
@@ -84,10 +138,50 @@ export async function executeUniversalLesson(params: {
     };
   }
 
+  // Validate source_max_kb BEFORE triggering any Pyodide download or consuming quota
+  const sizeCheck = validateSourceSize(params.code, pack.limits.source_max_kb);
+  if (!sizeCheck.valid) {
+    const message = sizeCheck.message ?? "Source code exceeds limit.";
+    return buildPreRunNoticeResponse({
+      pack,
+      totalTests:
+        params.customStdin !== undefined ? 0 : params.lesson.testCases.length,
+      status: "compile_error",
+      exitCode: 1,
+      notice: { es: message, en: message },
+    });
+  }
+
+  const pyRunner =
+    pack.runner === "pyodide_lazy"
+      ? getWorkspacePyodideRunner(engine)
+      : undefined;
+
+  if (pack.runner === "pyodide_lazy" && !pyRunner) {
+    throw new Error("PythonPyodideRunner is not registered.");
+  }
+
   // Custom stdin quick run (no test suite)
   if (params.customStdin !== undefined) {
+    if (pyRunner && !pyRunner.isReady()) {
+      const loadState = await pyRunner.prepare({
+        confirmDownload: true,
+        onProgress: params.onRuntimeProgress,
+      });
+      if (loadState.stage !== "ready") {
+        return buildPreRunNoticeResponse({
+          pack,
+          totalTests: 0,
+          status: "runtime_error",
+          exitCode: null,
+          notice: loadState.message,
+          runtimeProgress: loadState,
+        });
+      }
+    }
+
     const response = await engine.execute({
-      language_id: "javascript",
+      language_id: params.language,
       code: params.code,
       lesson_id: `${params.lesson.id}::custom::${params.customStdin}`,
       stdin: params.customStdin,
@@ -109,7 +203,7 @@ export async function executeUniversalLesson(params: {
     };
   }
 
-  // Full test-suite run for JavaScript in isolated Web Workers
+  // Full test-suite run for JavaScript / Python in isolated Web Workers
   const cacheKeyInput = {
     language_id: pack.language_id,
     version: pack.version,
@@ -137,6 +231,25 @@ export async function executeUniversalLesson(params: {
     }
   }
 
+  // Lazy-load Pyodide before consuming a rate-limit token so offline first-load
+  // attempts never burn the user's quota.
+  if (pyRunner && !pyRunner.isReady()) {
+    const loadState = await pyRunner.prepare({
+      confirmDownload: true,
+      onProgress: params.onRuntimeProgress,
+    });
+    if (loadState.stage !== "ready") {
+      return buildPreRunNoticeResponse({
+        pack,
+        totalTests: params.lesson.testCases.length,
+        status: "runtime_error",
+        exitCode: null,
+        notice: loadState.message,
+        runtimeProgress: loadState,
+      });
+    }
+  }
+
   // Consume 1 rate-limit token for the whole test suite
   const rateCheck = engine.rateLimiter.consume(pack.language_id, pack.limits);
   if (!rateCheck.allowed) {
@@ -152,32 +265,23 @@ export async function executeUniversalLesson(params: {
             en: `Rate limit reached (${pack.limits.rate_limit_per_min}/min). Try again in ${retrySec}s.`,
           };
 
-    const result = ExecutionResultSchema.parse({
-      status: "runtime_error",
-      stdout: "",
-      stderr: notice.es,
-      exitCode: null,
-      durationMs: 0,
-      truncated: false,
-      testResults: [],
-      passedTests: 0,
-      totalTests: params.lesson.testCases.length,
-      executedAt: new Date().toISOString(),
-    });
-
-    return {
-      result,
+    return buildPreRunNoticeResponse({
       pack,
-      cacheHit: false,
+      totalTests: params.lesson.testCases.length,
+      status: "runtime_error",
+      exitCode: null,
+      notice,
       rateLimited: true,
       retryAfterMs: rateCheck.retryAfterMs,
-      honestNotice: notice,
-      testLogs: {},
-    };
+    });
   }
 
-  const jsRunner = engine.getRunner<JavaScriptWorkerRunner>("js_worker");
-  if (!jsRunner) {
+  const jsRunner =
+    pack.runner === "js_worker"
+      ? engine.getRunner<JavaScriptWorkerRunner>("js_worker")
+      : undefined;
+
+  if (pack.runner === "js_worker" && !jsRunner) {
     throw new Error("JavaScriptWorkerRunner is not registered.");
   }
 
@@ -194,9 +298,11 @@ export async function executeUniversalLesson(params: {
   let anyTruncated = false;
   let fatalStatus: ExecutionResult["status"] | null = null;
   let lastExitCode: number | null = 0;
+  let allCacheable = true;
+  let lastHonestNotice: LocalizedText | undefined;
 
   for (const tc of params.lesson.testCases) {
-    const runOutput = await jsRunner.executeWithContext({
+    const context = {
       pack,
       limits: pack.limits,
       lessonId: params.lesson.id,
@@ -204,7 +310,18 @@ export async function executeUniversalLesson(params: {
       stdin: tc.input,
       testCases: [tc],
       overrideTimeoutMs: effectiveTimeoutMs,
-    });
+    };
+
+    const runOutput: RunnerExecutionOutput = jsRunner
+      ? await jsRunner.executeWithContext(context)
+      : await pyRunner!.execute(context);
+
+    if (!runOutput.cacheable) {
+      allCacheable = false;
+    }
+    if (runOutput.honestNotice) {
+      lastHonestNotice = runOutput.honestNotice;
+    }
 
     const single = runOutput.result;
     totalDurationMs += single.durationMs;
@@ -239,8 +356,12 @@ export async function executeUniversalLesson(params: {
       stderrLines.push(single.stderr.trim());
     }
 
-    // Stop early on compile error or timeout to avoid repeating identical failures
-    if (single.status === "compile_error" || single.status === "timeout") {
+    // Stop early on compile error, timeout, or non-cacheable runtime failure
+    if (
+      single.status === "compile_error" ||
+      single.status === "timeout" ||
+      !runOutput.cacheable
+    ) {
       fatalStatus = single.status;
       lastExitCode = single.exitCode;
       break;
@@ -280,7 +401,7 @@ export async function executeUniversalLesson(params: {
     executedAt: new Date().toISOString(),
   });
 
-  if (!params.bypassCache) {
+  if (!params.bypassCache && allCacheable) {
     // Ensure hash is computed identically and stored in engine cache
     computeExecutionCacheHash(cacheKeyInput);
     engine.cache.set(cacheKeyInput, { result: finalResult });
@@ -291,6 +412,7 @@ export async function executeUniversalLesson(params: {
     pack,
     cacheHit: false,
     rateLimited: false,
+    honestNotice: lastHonestNotice,
     testLogs,
   };
 }

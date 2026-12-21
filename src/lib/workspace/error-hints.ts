@@ -53,6 +53,56 @@ const GENERIC_ERROR_RULES: readonly GenericErrorRule[] = [
     },
   },
   {
+    id: "generic-py-name-error",
+    languages: ["python"],
+    pattern: /NameError:\s*name\s+'([^']+)'\s+is not defined/i,
+    target: "stderr",
+    message: {
+      es: "Se usó una variable o función en Python que no existe o está mal escrita. Revisa mayúsculas, minúsculas y asegúrate de definirla antes de usarla.",
+      en: "A Python variable or function was used before being defined or was misspelled. Check exact casing and define it before use.",
+    },
+  },
+  {
+    id: "generic-py-indentation-error",
+    languages: ["python"],
+    pattern: /IndentationError:|TabError:/i,
+    target: "stderr",
+    message: {
+      es: "Error de sangría en Python: usa siempre 4 espacios constantes dentro de cada `if`, `elif`, `else`, `for`, `while` o `def`, y no mezcles tabuladores con espacios.",
+      en: "Python indentation error: use a consistent 4 spaces inside every `if`, `elif`, `else`, `for`, `while`, or `def`, and avoid mixing tabs with spaces.",
+    },
+  },
+  {
+    id: "generic-py-syntax-error",
+    languages: ["python"],
+    pattern: /SyntaxError:/i,
+    target: "stderr",
+    message: {
+      es: "Error de sintaxis en Python: revisa los dos puntos `:` al final de `if`/`for`/`def`, paréntesis `()` sin cerrar, comillas o el uso de `elif`.",
+      en: "Python syntax error: check for missing colons `:` after `if`/`for`/`def`, unclosed parentheses `()`, quotes, or using `elif`.",
+    },
+  },
+  {
+    id: "generic-py-type-error",
+    languages: ["python"],
+    pattern: /TypeError:/i,
+    target: "stderr",
+    message: {
+      es: "Error de tipo en Python: estás combinando o llamando valores de tipos incompatibles (por ejemplo, texto con números). Verifica tus tipos con `type(...)` o conviértelos con `int(...)`/`float(...)`/`str(...)`.",
+      en: "Python type error: you combined or called values with incompatible types (for example, strings with numbers). Check types with `type(...)` or convert using `int(...)`/`float(...)`/`str(...)`.",
+    },
+  },
+  {
+    id: "generic-py-zero-division",
+    languages: ["python"],
+    pattern: /ZeroDivisionError:/i,
+    target: "stderr",
+    message: {
+      es: "División entre cero en Python: asegúrate de que el divisor (por ejemplo `len(...)`) no valga `0` antes de dividir.",
+      en: "Python division by zero: make sure the divisor (such as `len(...)`) is not `0` before dividing.",
+    },
+  },
+  {
     id: "generic-network-blocked",
     pattern: /Network access is disabled/i,
     target: "stderr",

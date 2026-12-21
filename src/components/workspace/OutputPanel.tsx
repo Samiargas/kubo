@@ -4,9 +4,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Download,
   Eye,
   FlaskConical,
   Info,
+  Loader2,
   Lock,
   Play,
   Sparkles,
@@ -19,7 +21,9 @@ import type {
   Locale,
   LocalizedText,
   TestCase,
+  UniversalAdapterLanguage,
 } from "@/lib/contracts";
+import type { PyodideLoadProgress } from "@/lib/execution";
 import {
   getExecutionStatusLabel,
   type TranslatedErrorHint,
@@ -45,6 +49,8 @@ interface OutputPanelProps {
   customOutput: ExecutionResult | null;
   activeSubTab: OutputSubTab;
   onChangeSubTab: (tab: OutputSubTab) => void;
+  selectedLanguage?: UniversalAdapterLanguage;
+  pyodideProgress?: Readonly<PyodideLoadProgress>;
 }
 
 export function OutputPanel({
@@ -63,7 +69,14 @@ export function OutputPanel({
   customOutput,
   activeSubTab,
   onChangeSubTab,
+  selectedLanguage,
+  pyodideProgress,
 }: OutputPanelProps) {
+  const isLoadingPyodide =
+    isRunning &&
+    selectedLanguage === "python" &&
+    (pyodideProgress?.stage === "downloading" ||
+      pyodideProgress?.stage === "initializing");
   const [expandedTestId, setExpandedTestId] = useState<string | null>(null);
 
   const passedCount = execution?.passedTests ?? 0;
@@ -174,7 +187,51 @@ export function OutputPanel({
 
       {/* Scrollable panel body */}
       <div className="min-h-0 flex-1 overflow-y-auto p-3" aria-live="polite">
-        {isRunning ? (
+        {isLoadingPyodide && pyodideProgress ? (
+          <div className="space-y-3 rounded-xl border border-accent/30 bg-accent/5 p-4 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-semibold text-text-primary">
+                {pyodideProgress.stage === "downloading" ? (
+                  <Download className="h-4 w-4 text-accent" aria-hidden="true" />
+                ) : (
+                  <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+                )}
+                <span>
+                  {pyodideProgress.stage === "downloading"
+                    ? locale === "es"
+                      ? `Descargando Python (Pyodide · ~${pyodideProgress.estimatedDownloadMb} MB)`
+                      : `Downloading Python (Pyodide · ~${pyodideProgress.estimatedDownloadMb} MB)`
+                    : locale === "es"
+                      ? "Inicializando Python (Pyodide)..."
+                      : "Initializing Python (Pyodide)..."}
+                </span>
+              </span>
+              <span className="font-mono font-semibold text-accent">
+                {pyodideProgress.percent}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={
+                locale === "es"
+                  ? "Progreso de descarga de Pyodide"
+                  : "Pyodide download progress"
+              }
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pyodideProgress.percent}
+              className="h-2 w-full overflow-hidden rounded-full bg-bg-elevated"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-150"
+                style={{ width: `${Math.max(4, pyodideProgress.percent)}%` }}
+              />
+            </div>
+            <p className="text-text-secondary">
+              {pyodideProgress.message[locale]}
+            </p>
+          </div>
+        ) : isRunning ? (
           <OutputPanelSkeleton />
         ) : (
           <div className="space-y-3">
@@ -258,12 +315,17 @@ export function OutputPanel({
                 ) : (
                   <p className="rounded-lg border border-dashed border-border-subtle bg-bg-primary px-3 py-2.5 text-xs text-text-secondary">
                     {canRunLocally
-                      ? locale === "es"
-                        ? 'Pulsa "Ejecutar" para evaluar tu código contra los casos de prueba en el Web Worker local.'
-                        : 'Press "Run" to evaluate your code against all test cases in the local Web Worker.'
+                      ? selectedLanguage === "python" &&
+                        pyodideProgress?.stage !== "ready"
+                        ? locale === "es"
+                          ? 'Pulsa "Ejecutar" para descargar Python (Pyodide, ~14 MB la primera vez) y validar todos los casos de prueba en tu navegador.'
+                          : 'Press "Run" to download Python (Pyodide, ~14 MB on first use) and validate all test cases in your browser.'
+                        : locale === "es"
+                          ? 'Pulsa "Ejecutar" para evaluar tu código contra los casos de prueba en el Web Worker local.'
+                          : 'Press "Run" to evaluate your code against all test cases in the local Web Worker.'
                       : locale === "es"
-                        ? "Este lenguaje está en modo lectura/servidor. Cambia a JavaScript para ejecutar las pruebas localmente."
-                        : "This language is in read/server mode. Switch to JavaScript to run tests locally."}
+                        ? "Este lenguaje está en modo lectura/servidor. Cambia a JavaScript o Python para ejecutar las pruebas localmente."
+                        : "This language is in read/server mode. Switch to JavaScript or Python to run tests locally."}
                   </p>
                 )}
 

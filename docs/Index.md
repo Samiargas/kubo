@@ -44,17 +44,17 @@
   - `rate-limiter.ts`: Control local de *rate limit* por ventana de 1 minuto (`rate_limit_per_min`) y cuota diaria (`daily_runs_free_tier`).
   - `runners/javascript-worker-runner.ts`: Ejecutor Oleada 1 en Web Worker aislado (`console.log`, bloqueo de red, validación `source_max_kb`, truncamiento y terminación de bucles infinitos con `worker.terminate()` al superar `timeout_ms`).
   - `runners/html-css-preview.ts`: Utilidad de vista previa segura para `<iframe sandbox="allow-scripts">` (sin `allow-same-origin`) con CSP sin red.
-  - `runners/python-pyodide-runner.ts`: Interfaz con carga diferida/honesta para Pyodide (~14 MB, consentimiento y progreso).
+  - `runners/python-pyodide-runner.ts`: Ejecutor real Oleada 2 en Web Worker dedicado para Pyodide (`local_on_demand`, ~14 MB) con carga diferida solo al pulsar Ejecutar, caché en Cache API para uso offline posterior, progreso de descarga/inicialización, soporte `stdin`/`stdout`/`stderr`, validación `source_max_kb`, truncamiento UTF-8, bloqueo de red tras `loadPyodide` y terminación de bucles infinitos con `worker.terminate()`.
   - `runners/sql-wasm-runner.ts`: Interfaz preparada para SQLite/WASM en memoria y política de sandbox SQL.
   - `runners/logic-only-runner.ts`: Adaptador honesto para paquetes `logic_only`.
   - `remote-sandbox.ts`: Contrato `json_stdio_v1`, manejador `/api/execute` y `RemoteSandboxRunner` para `rust`, `go`, `c`, `cpp`, `java`, `csharp`, `kotlin`, `swift`, `php` y `ruby`.
   - `engine.ts`, `types.ts` e `index.ts`: Orquestador `ExecutionEngine` y exportaciones públicas (mantiene compatibilidad con `CodeRunner`).
-  - `__tests__/execution-engine.test.ts`: Pruebas unitarias de timeout/terminación, truncamiento, caché por hash, rate limit, registro y contratos diferidos.
+  - `__tests__/execution-engine.test.ts`: Pruebas unitarias de timeout/terminación (JavaScript y Pyodide), truncamiento UTF-8, caché por hash, rate limit, registro, carga diferida/progreso/offline de Pyodide, validación de los `testCases` de las 5 lecciones universales en Python y contratos diferidos.
 - `src/lib/content/universal-lessons.ts`: Cargador validado con `UniversalLessonSchema` de las lecciones universales (`getAllUniversalLessons`, `getUniversalLessonById`, `getAdjacentUniversalLessons`, `getUniversalLessonStaticParams`).
 - `src/lib/content/language-catalog.ts`: Metadatos bilingües en lenguaje sencillo (`whatItIsFor`, `idealFor`, `sandboxStarter`) para los 15 packs de `content/packs/`, etiquetas de filtro de disponibilidad (`AVAILABILITY_FILTER_LABELS`) y etiquetas de widgets interactivos (`getWidgetBadgeLabel`).
 - `src/lib/workspace/`: Helpers del espacio de práctica:
-  - `error-hints.ts`: Traductor local de errores que evalúa los `errorHints` de cada adaptador (`stderr`, `stdout`, `code`) y reglas genéricas ES/EN.
-  - `lesson-runner.ts`: Orquestador cliente `executeUniversalLesson` que evalúa cada `TestCase` de JavaScript en Web Worker aislado (con caché SHA-256 y 1 crédito de *rate limit* por corrida) y delega honestamente Python (`local_on_demand`) y Rust (`server_sandbox`).
+  - `error-hints.ts`: Traductor local de errores que evalúa los `errorHints` de cada adaptador (`stderr`, `stdout`, `code`) y reglas genéricas ES/EN para JavaScript y Python.
+  - `lesson-runner.ts`: Orquestador cliente `executeUniversalLesson` (y helper `getWorkspacePyodideRunner`) que valida `source_max_kb`, evalúa cada `TestCase` real de JavaScript (`local_instant`) y Python (`local_on_demand` con carga diferida de Pyodide y progreso en vivo) en Web Workers aislados con caché SHA-256 y 1 crédito de *rate limit* por corrida, y delega honestamente Rust (`server_sandbox`).
 - `src/lib/ai/`: Tutor socrático con guardrails y costo controlado:
   - `types.ts`: Contratos de respuesta (`TutorResponse`, `TutorDeliveryMode`: `ai_provider` | `provider_unavailable` | `offline_fallback`, `TutorQuotaInfo`, `TutorClient`, `TutorClientError`).
   - `limits.ts`: Límites de longitud/tokens (`DEFAULT_TUTOR_LIMITS`), recorte seguro de código/historial y *rate limiter* deslizante por minuto y cuota diaria gratuita (`TutorRateLimiter`).
@@ -70,16 +70,16 @@
   - `AppShell.tsx` e `index.ts`: Barra superior clara en escritorio (`Ruta`, `Práctica`, `Explorar`, `Progreso` + controles rápidos de tema e idioma), navegación inferior fija móvil desde 360 px y enlace de salto por teclado.
 - `src/components/views/`: Las 4 vistas principales conectadas:
   - `LearningPathView.tsx`: Portada de **Ruta (`/`)** con progreso, CTA «Continuar donde lo dejaste» y mapa visual de las 5 lecciones semilla.
-  - `PracticeView.tsx`: **Práctica (`/practice`)** con repaso rápido, selector de los 15 lenguajes con estado honesto, borradores independientes `sandbox::<lang>`, CodeMirror 6 y vista previa aislada `iframe sandbox="allow-scripts"`.
+  - `PracticeView.tsx`: **Práctica (`/practice`)** con repaso rápido, selector de los 15 lenguajes con estado honesto, ejecución real bajo demanda de Python (Pyodide) con progreso y aviso offline, borradores independientes `sandbox::<lang>`, CodeMirror 6 y vista previa aislada `iframe sandbox="allow-scripts"`.
   - `ExploreView.tsx`: **Explorar (`/explore`)** con búsqueda, filtros por disponibilidad (`Listo en tu navegador`, `Carga bajo demanda`, `Sandbox remoto`, `Solo lógica`), explicación sencilla, límites aplicados y conceptos universales.
   - `ProgressSettingsView.tsx` e `index.ts`: **Progreso y ajustes (`/progress`)** con KPIs locales, calendario de últimos 7 días, controles en vivo de idioma/tema/fuente, exportación/importación JSON validada con Zod y reinicio en 2 pasos.
 - `src/components/workspace/`: Componentes del espacio de aprendizaje adaptativo (`/learn/[lessonId]`):
-  - `LessonWorkspace.tsx`: Contenedor principal adaptativo conectado a `useAppPreferences()` y `OfflineBanner` (*split-pane* redimensionable en escritorio/tablet horizontal con enlaces rápidos a las 4 vistas y pestañas `Lección` | `Tutor socrático`; pestañas `Aprender` | `Código` | `Salida` | `Tutor` en móvil desde 360 px; sincronización de borradores y progreso en `IndexedDB`).
+  - `LessonWorkspace.tsx`: Contenedor principal adaptativo conectado a `useAppPreferences()`, `OfflineBanner` y al estado de carga diferida de Pyodide vía `useSyncExternalStore` (*split-pane* redimensionable en escritorio/tablet horizontal con enlaces rápidos a las 4 vistas y pestañas `Lección` | `Tutor socrático`; pestañas `Aprender` | `Código` | `Salida` | `Tutor` en móvil desde 360 px; ejecución real de JavaScript y Python con validación de `testCases` y sincronización de borradores y progreso en `IndexedDB`).
   - `LessonPanel.tsx` y `MarkdownContent.tsx`: Panel de explicación conceptual, widget diferido, instrucciones del reto y navegación entre lecciones.
   - `Utf8InspectorWidget.tsx` y `LessonInteractiveWidget.tsx`: Widget interactivo real `utf8_inspector` (decimal, `U+...`, bytes hexadecimales/binarios UTF-8, longitud en bytes, detección de ASCII de 7 bits y secuencias combinadas) más widgets interactivos para `stepper_visualizer`, `fill_the_blank` y `code_ordering`.
   - `CodeEditor.tsx`: Editor CodeMirror 6 (`@uiw/react-codemirror`) conectado a variables CSS claro/oscuro, tamaño de fuente configurable (`sm`/`md`/`lg`/`xl`), resaltado para `javascript`, `python` y `rust` más modo limpio para los demás lenguajes del registro, numeración de líneas e inserción imperativa/deshacer.
-  - `LanguageSelector.tsx`: Selector comparativo `javascript` / `python` / `rust` con etiquetas honestas de ejecución local vs lectura/servidor y alternador de solución de referencia.
-  - `OutputPanel.tsx`: Panel de pruebas con estados claros, traductor local de errores (`errorHints`), consola con `stdin` personalizado y vista previa.
+  - `LanguageSelector.tsx`: Selector comparativo `javascript` / `python` / `rust` con etiquetas honestas de ejecución local, descarga bajo demanda/progreso/listo/offline para Pyodide y alternador de solución de referencia.
+  - `OutputPanel.tsx`: Panel de pruebas con estados claros, barra de progreso de carga de Pyodide, traductor local de errores (`errorHints`), consola con `stdin` personalizado y vista previa.
   - `HintsPanel.tsx`: Desbloqueo manual y secuencial de las 3 pistas progresivas.
   - `TutorPanel.tsx`: Panel del tutor socrático integrado en `/learn/[lessonId]` con botones rápidos («¿Qué dice este error?», «Dame una pregunta guía», «Revisa mi lógica»), selector de nivel de guía (1–3), aviso claro de privacidad de envío explícito, estado honesto en modo local/sin API key y accesibilidad WCAG AA ligada a tokens CSS claro/oscuro.
   - `MobileSymbolBar.tsx` y `MobileBottomNav.tsx`: Barra fija de símbolos rápidos sobre el teclado (`( )`, `{ }`, `[ ]`, `< >`, `=`, `:`, `;`, `"`, `'`, `_`, `Tab`, `Deshacer`) y navegación inferior fija móvil con `<Link>` reales hacia `Ruta` (`/`), `Práctica` (`/practice`), `Explorar` (`/explore`) y `Progreso` (`/progress`).
@@ -90,6 +90,6 @@
   - `03-condicionales-y-logica-booleana.json` (`fill_the_blank`): Condicionales, comparaciones y operadores lógicos.
   - `04-bucles-e-iteracion.json` (`stepper_visualizer`): Bucles, acumuladores y casos límite.
   - `05-funciones-y-descomposicion.json` (`code_ordering`): Descomposición modular, parámetros y retorno.
-- `content/packs/`: Esquema JSON (`language_pack.schema.json`) y 15 paquetes declarativos (`javascript`, `html_css`, `logic_foundations`, `python`, `sql`, `rust`, `go`, `c`, `cpp`, `java`, `csharp`, `kotlin`, `swift`, `php`, `ruby`).
+- `content/packs/`: Esquema JSON (`language_pack.schema.json`) y 15 paquetes declarativos (`javascript` y `html_css` en `local_instant`; `python` con `ready_for_execution: true` Oleada 2 y `sql` en `local_on_demand`; `logic_foundations` en `logic_only`; y 10 lenguajes `server_sandbox`).
 - `scripts/generate-icons.mjs`: Script generador determinista de iconos PNG estándar y `maskable`.
 - `scripts/validate-content.ts`: Validador de `content/universal/` contra `UniversalLessonSchema` (Zod) y ejecutor de las `referenceSolution` de JavaScript contra todos sus `testCases` vía `JavaScriptWorkerRunner` (`npm run validate:content`).

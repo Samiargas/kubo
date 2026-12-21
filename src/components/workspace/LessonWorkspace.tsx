@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   MAIN_NAV_ITEMS,
@@ -45,10 +46,15 @@ import type {
 import {
   getDefaultLanguagePackRegistry,
   type LanguagePackManifest,
+  type PyodideLoadProgress,
+  SSR_IDLE_PYODIDE_PROGRESS,
 } from "@/lib/execution";
 import { getProgressRepository } from "@/lib/storage";
 import { matchLocalErrorHints } from "@/lib/workspace/error-hints";
-import { executeUniversalLesson } from "@/lib/workspace/lesson-runner";
+import {
+  executeUniversalLesson,
+  getWorkspacePyodideRunner,
+} from "@/lib/workspace/lesson-runner";
 import type { CodeEditorHandle } from "./CodeEditor";
 import { LanguageSelector } from "./LanguageSelector";
 import { LessonPanel } from "./LessonPanel";
@@ -92,13 +98,34 @@ function draftKey(lessonId: string, language: UniversalAdapterLanguage): string 
   return `${lessonId}::${language}`;
 }
 
+function subscribePyodideState(callback: () => void): () => void {
+  const runner = getWorkspacePyodideRunner();
+  return runner ? runner.subscribeLoadState(callback) : () => {};
+}
+
+function getPyodideSnapshot(): Readonly<PyodideLoadProgress> {
+  return (
+    getWorkspacePyodideRunner()?.getLoadStateSnapshot() ??
+    SSR_IDLE_PYODIDE_PROGRESS
+  );
+}
+
+function getPyodideServerSnapshot(): Readonly<PyodideLoadProgress> {
+  return SSR_IDLE_PYODIDE_PROGRESS;
+}
+
 export function LessonWorkspace({
   lesson,
   previousLesson,
   nextLesson,
 }: LessonWorkspaceProps) {
   // User preferences persisted globally via AppPreferencesProvider -> ProgressRepository
-  const { preferences, updatePreferences } = useAppPreferences();
+  const { preferences, updatePreferences, isOnline } = useAppPreferences();
+  const pyodideProgress = useSyncExternalStore(
+    subscribePyodideState,
+    getPyodideSnapshot,
+    getPyodideServerSnapshot,
+  );
   const locale = preferences.locale;
   const theme = preferences.theme;
   const fontSize = preferences.fontSize;
@@ -172,7 +199,8 @@ export function LessonWorkspace({
   const activeAdapter = lesson.adapters[selectedLanguage];
   const activePack = packsMap[selectedLanguage];
   const canRunLocally = Boolean(
-    activePack?.status === "local_instant" &&
+    (activePack?.status === "local_instant" ||
+      activePack?.status === "local_on_demand") &&
       activePack.honest_metadata.ready_for_execution,
   );
 
@@ -365,8 +393,8 @@ export function LessonWorkspace({
       setHonestNotice(response.honestNotice);
       setTestLogs(response.testLogs);
 
-      // Persist progress only for actual runnable local executions
-      if (canRunLocally && !response.rateLimited) {
+      // Persist progress only for actual runnable local executions (skip offline/load notices)
+      if (canRunLocally && !response.rateLimited && !response.honestNotice) {
         try {
           const repo = getProgressRepository();
           const existing = await repo.getProgress(lesson.id);
@@ -428,6 +456,7 @@ export function LessonWorkspace({
         bypassCache: true,
       });
       setCustomOutput(response.result);
+      setHonestNotice(response.honestNotice);
     } finally {
       setIsRunning(false);
     }
@@ -526,6 +555,8 @@ export function LessonWorkspace({
         comparingReference={comparingReference}
         onSelectLanguage={handleSelectLanguage}
         onToggleReference={() => setComparingReference((prev) => !prev)}
+        pyodideProgress={pyodideProgress}
+        isOnline={isOnline}
       />
 
       {/* Editor utility strip: filename, autosave status, reset */}
@@ -601,6 +632,8 @@ export function LessonWorkspace({
       customOutput={customOutput}
       activeSubTab={outputSubTab}
       onChangeSubTab={setOutputSubTab}
+      selectedLanguage={selectedLanguage}
+      pyodideProgress={pyodideProgress}
     />
   );
 
@@ -763,9 +796,19 @@ export function LessonWorkspace({
             )}
             <span>
               {isRunning
-                ? locale === "es"
-                  ? "Ejecutando"
-                  : "Running"
+                ? selectedLanguage === "python" &&
+                  pyodideProgress.stage === "downloading"
+                  ? locale === "es"
+                    ? "Descargando"
+                    : "Downloading"
+                  : selectedLanguage === "python" &&
+                      pyodideProgress.stage === "initializing"
+                    ? locale === "es"
+                      ? "Cargando"
+                      : "Loading"
+                    : locale === "es"
+                      ? "Ejecutando"
+                      : "Running"
                 : locale === "es"
                   ? "Ejecutar"
                   : "Run"}

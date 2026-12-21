@@ -406,7 +406,7 @@ export function ExploreView({ packs, lessons }: ExploreViewProps) {
                       className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent-text"
                     >
                       <span>
-                        {pack.status === "local_instant"
+                        {pack.honest_metadata.ready_for_execution
                           ? locale === "es"
                             ? "Abrir en sandbox libre"
                             : "Open in free sandbox"

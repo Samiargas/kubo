@@ -19,7 +19,7 @@
   },
   "honest_metadata": {
     "wave": 2,
-    "ready_for_execution": false,
+    "ready_for_execution": true,
     "offline_capable": true,
     "requires_initial_download": true,
     "initial_download_mb": 14,
@@ -28,8 +28,8 @@
       "en": "Local on demand (~14 MB)"
     },
     "notice": {
-      "es": "Interfaz lista para carga diferida de Pyodide (~14 MB en la primera descarga). Aún no conectado en Oleada 1.",
-      "en": "Interface ready for lazy-loaded Pyodide (~14 MB initial download). Not yet connected in Wave 1."
+      "es": "Ejecución real en navegador con Pyodide (Oleada 2): se descarga bajo demanda (~14 MB) la primera vez que pulsas Ejecutar y después funciona sin conexión.",
+      "en": "Real browser execution with Pyodide (Wave 2): downloads on demand (~14 MB) the first time you press Run and works offline afterwards."
     }
   },
   "limits": {

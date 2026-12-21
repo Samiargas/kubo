@@ -139,7 +139,7 @@ fin si
       es: ["Ciencia de datos", "IA y automatización", "Fácil lectura"],
       en: ["Data science", "AI & automation", "Easy to read"],
     },
-    sandboxStarter: `# Plantilla de Python (carga bajo demanda ~14 MB aún no conectada)
+    sandboxStarter: `# Sandbox libre de Python (Pyodide en navegador · carga bajo demanda ~14 MB)
 def saludar(nombre):
     return f"Hola, {nombre}"
 
