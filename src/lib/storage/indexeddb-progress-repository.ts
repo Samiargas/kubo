@@ -15,6 +15,7 @@ import {
   openCodeLearnDB,
   PREFERENCES_RECORD_KEY,
 } from "./db";
+import { notifyLocalStorageMutation } from "./events";
 import {
   createDefaultUserPreferences,
   type ProgressRepository,
@@ -102,6 +103,11 @@ export class IndexedDBProgressRepository implements ProgressRepository {
         tx.objectStore("syncQueue").put(syncItem),
         tx.done,
       ]);
+      notifyLocalStorageMutation({
+        entityType: "draft",
+        entityId: validated.lessonId,
+        operation: "upsert",
+      });
     } else {
       await db.put("drafts", validated);
     }
@@ -121,6 +127,11 @@ export class IndexedDBProgressRepository implements ProgressRepository {
         tx.objectStore("syncQueue").put(syncItem),
         tx.done,
       ]);
+      notifyLocalStorageMutation({
+        entityType: "draft",
+        entityId: lessonId,
+        operation: "delete",
+      });
     } else {
       await db.delete("drafts", lessonId);
     }
@@ -165,6 +176,11 @@ export class IndexedDBProgressRepository implements ProgressRepository {
         tx.objectStore("syncQueue").put(syncItem),
         tx.done,
       ]);
+      notifyLocalStorageMutation({
+        entityType: "progress",
+        entityId: validated.lessonId,
+        operation: "upsert",
+      });
     } else {
       await db.put("progress", validated);
     }
@@ -189,6 +205,11 @@ export class IndexedDBProgressRepository implements ProgressRepository {
         tx.objectStore("syncQueue").put(syncItem),
         tx.done,
       ]);
+      notifyLocalStorageMutation({
+        entityType: "progress",
+        entityId: lessonId,
+        operation: "delete",
+      });
     } else {
       await db.delete("progress", lessonId);
     }
@@ -282,7 +303,7 @@ export class IndexedDBProgressRepository implements ProgressRepository {
     const next = UserPreferencesSchema.parse({
       ...current,
       ...patch,
-      updatedAt: new Date().toISOString(),
+      updatedAt: patch.updatedAt ?? new Date().toISOString(),
     });
 
     const shouldQueue = options.enqueueSync ?? true;
@@ -303,6 +324,11 @@ export class IndexedDBProgressRepository implements ProgressRepository {
         tx.objectStore("syncQueue").put(syncItem),
         tx.done,
       ]);
+      notifyLocalStorageMutation({
+        entityType: "preferences",
+        entityId: PREFERENCES_RECORD_KEY,
+        operation: "upsert",
+      });
     } else {
       await db.put("preferences", { ...next, key: PREFERENCES_RECORD_KEY });
     }

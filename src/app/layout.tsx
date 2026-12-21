@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { AppPreferencesProvider } from "@/components/shell";
+import { AppPreferencesProvider, AuthSyncProvider } from "@/components/shell";
 import { THEME_COLORS } from "@/lib/theme";
 import "./globals.css";
 
@@ -49,7 +49,9 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <body className="antialiased">
-        <AppPreferencesProvider>{children}</AppPreferencesProvider>
+        <AppPreferencesProvider>
+          <AuthSyncProvider>{children}</AuthSyncProvider>
+        </AppPreferencesProvider>
       </body>
     </html>
   );

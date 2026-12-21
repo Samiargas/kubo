@@ -26,7 +26,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { AppShell, useAppPreferences } from "@/components/shell";
+import { AppShell, useAppPreferences, useAuthSync } from "@/components/shell";
+import { AccountSyncCard } from "./AccountSyncCard";
 import {
   type FundamentalsModule,
   getAllFundamentalsModules,
@@ -99,6 +100,7 @@ export function ProgressSettingsView({
     updatePreferences,
     refreshPreferences,
   } = useAppPreferences();
+  const { syncVersion } = useAuthSync();
   const locale = preferences.locale;
 
   const [progressList, setProgressList] = useState<LessonProgress[]>([]);
@@ -161,7 +163,7 @@ export function ProgressSettingsView({
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncVersion]);
 
   const stats = useMemo(
     () =>
@@ -318,6 +320,9 @@ export function ProgressSettingsView({
               : "All of your learning progress and preferences live locally in IndexedDB. No account or internet connection required."}
           </p>
         </header>
+
+        {/* Section 0: Optional Account & Cloud Sync */}
+        <AccountSyncCard onSyncApplied={loadSnapshot} />
 
         {/* Section 1: Progress & Local Activity Summary */}
         <section aria-labelledby="stats-heading" className="space-y-4">

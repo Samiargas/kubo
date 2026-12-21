@@ -123,3 +123,37 @@ La aplicación está conectada de extremo a extremo alrededor de las 4 rutas pri
 - `npx tsc --noEmit`: **exit 0** (sin errores en modo estricto).
 - `npm run lint`: **exit 0** (sin errores ni advertencias).
 - `npm run build`: **exit 0** (compilación Webpack + Serwist con `/sw.js`, 25 páginas estáticas incluyendo `/fundamentals`).
+
+---
+
+## Fase: Cuentas opcionales y sincronización local-first con Supabase (Completada — 2026-12-20)
+
+### Lo construido
+1. **Esquema SQL reproducible (`supabase/migrations/001_user_accounts_and_sync.sql`)**:
+   - Tablas `public.profiles`, `public.learning_progress` (lecciones `/learn` y módulos `fundamentals::*` diferenciados con `item_kind`), `public.code_drafts` y `public.tutor_usage`.
+   - Trigger genérico `public.set_updated_at()` en las 4 tablas, trigger `on_auth_user_created` (`public.handle_new_user()`, `SECURITY DEFINER`) para crear el perfil automáticamente al registrarse un usuario nuevo, y RLS estricta con `auth.uid() = user_id` revocando acceso a `anon`.
+2. **Configuración segura y opcional (`src/lib/auth/` y `/auth/callback`)**:
+   - Instalados `@supabase/supabase-js` y `@supabase/ssr`.
+   - `supabase-config.ts` lee `process.env.NEXT_PUBLIC_SUPABASE_URL` y `process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY` estáticamente y valida protocolo HTTP(S); sin variables la app opera 100 % en modo local sin errores en consola ni fallos de build.
+   - `client.ts` (singleton navegador) y `server.ts` (SSR con `cookies()`), más ruta `src/app/auth/callback/route.ts` para enlaces mágicos y OAuth con sanitización de `next` y respaldo a `/progress?auth=local_only`.
+   - Plantilla `.env.example` documentando variables opcionales y `.gitignore` actualizado con `!.env.example`.
+3. **Motor de sincronización local-first (`src/lib/storage/cloud-sync.ts` y `events.ts`)**:
+   - Funciones puras de mezcla (*merge*): `mergeLessonProgress` (`completed` nunca retrocede, `attempts` combinados sin perder historial: aditivos en migración de invitado y `Math.max` en sync regular, `passedTests`/`totalTests` máximos, `completedAt` más antiguo, soporte `fundamentals::*`), `mergeLessonDraft` y `mergeUserPreferences` por `updatedAt` más reciente.
+   - `createDefaultUserPreferences()` ajustado a `1970-01-01T00:00:00.000Z` para que un dispositivo nuevo no sobrescriba preferencias de la nube.
+   - `notifyLocalStorageMutation` / `subscribeLocalStorageMutations` integrados en `IndexedDBProgressRepository` e `InMemoryProgressRepository`.
+   - `syncRepositoryWithCloud` y `migrateGuestDataToAccount` con manejo offline (`pending_connection`), eliminación segura solo de IDs capturados en `syncQueue` y reintento ante errores de red.
+   - Registro diario *best-effort* en `public.tutor_usage` desde `src/app/api/tutor/route.ts` cuando Supabase y la sesión están activos.
+4. **Interfaz en `/progress` y barra superior (`AuthSyncProvider.tsx`, `AccountSyncCard.tsx`, `AppShell.tsx`)**:
+   - `AuthSyncProvider` montado en `src/app/layout.tsx` con sincronización en segundo plano con debounce y reintento automático al recuperarse `online`.
+   - `AccountSyncCard` en `/progress#account-sync` con insignia de estado (`Modo local`, `Sincronizado`, `Pendiente de conexión`, `Sincronizando...`), acceso por correo/contraseña, enlace mágico, botones Google/GitHub, «Sincronizar ahora» y «Cerrar sesión». Lectura de `?auth=` vía `useSyncExternalStore` para preservar la prerenderización estática de `/progress`.
+   - Indicador discreto de sesión/sync en `AppShell.tsx` compacto (`h-9 w-9` con punto de estado en móvil `< sm` para mantener integridad en 360 px).
+5. **Pruebas y documentación**:
+   - Nuevas pruebas en `src/lib/storage/__tests__/cloud-sync.test.ts` (14 pruebas: configuración sin credenciales, normalización de fechas, mezcla de progreso/fundamentos/borradores/preferencias, migración de invitado idempotente, cola offline y recuperación).
+   - Documentado en `docs/Backend.md` y actualizado `docs/Index.md`.
+
+### Verificación final
+- `npm test`: **exit 0** (`71/71` pruebas aprobadas en `20` suites).
+- `npm run validate:content`: **exit 0** (`5/5` lecciones universales válidas en Zod, `24/24` `testCases` JS aprobados, `12/12` módulos de fundamentos válidos en Zod).
+- `npx tsc --noEmit`: **exit 0** (sin errores en modo estricto).
+- `npm run lint`: **exit 0** (sin errores ni advertencias).
+- `npm run build`: **exit 0** (compilación Webpack + Serwist con `/sw.js`, 25 páginas estáticas incluyendo `/progress`, y rutas dinámicas `/api/execute`, `/api/tutor` y `/auth/callback`).

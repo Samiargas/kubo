@@ -3,9 +3,13 @@
 import {
   BarChart3,
   BookOpen,
+  Cloud,
+  CloudOff,
   Code2,
   Compass,
   Globe,
+  HardDrive,
+  Loader2,
   Map as MapIcon,
   Monitor,
   Moon,
@@ -16,6 +20,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import type { ThemePreference } from "@/lib/contracts";
 import { useAppPreferences } from "./AppPreferencesProvider";
+import { useAuthSync } from "./AuthSyncProvider";
 import { OfflineBanner } from "./OfflineBanner";
 
 interface NavItem {
@@ -63,7 +68,65 @@ function isNavItemActive(pathname: string, href: NavItem["href"]): boolean {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const { preferences, updatePreferences } = useAppPreferences();
+  const { user, syncStatus } = useAuthSync();
   const locale = preferences.locale;
+
+  const accountBadge =
+    syncStatus === "syncing"
+      ? {
+          label: locale === "es" ? "Sincronizando" : "Syncing",
+          title:
+            locale === "es"
+              ? "Sincronizando cuenta y progreso"
+              : "Syncing account and progress",
+          dotClass: "bg-accent",
+          Icon: Loader2,
+          spin: true,
+        }
+      : syncStatus === "synced" && user
+        ? {
+            label: locale === "es" ? "Sincronizado" : "Synced",
+            title:
+              locale === "es"
+                ? `Sincronizado (${user.email ?? user.displayName ?? "cuenta"})`
+                : `Synced (${user.email ?? user.displayName ?? "account"})`,
+            dotClass: "bg-status-success",
+            Icon: Cloud,
+            spin: false,
+          }
+        : syncStatus === "pending_connection"
+          ? {
+              label: locale === "es" ? "Pendiente" : "Pending",
+              title:
+                locale === "es"
+                  ? "Pendiente de conexión: cambios guardados localmente"
+                  : "Pending connection: changes saved locally",
+              dotClass: "bg-status-warning",
+              Icon: CloudOff,
+              spin: false,
+            }
+          : syncStatus === "error"
+            ? {
+                label: locale === "es" ? "Revisar sync" : "Sync issue",
+                title:
+                  locale === "es"
+                    ? "Error de sincronización (tus datos locales están seguros)"
+                    : "Sync error (your local data is safe)",
+                dotClass: "bg-status-error",
+                Icon: CloudOff,
+                spin: false,
+              }
+            : {
+                label: locale === "es" ? "Modo local" : "Local mode",
+                title:
+                  locale === "es"
+                    ? "Modo local (IndexedDB). Abre Cuenta y sincronización en Progreso."
+                    : "Local mode (IndexedDB). Open Account & sync in Progress.",
+                dotClass: "",
+                Icon: HardDrive,
+                spin: false,
+              };
+  const AccountIcon = accountBadge.Icon;
 
   const toggleLocale = () => {
     void updatePreferences({ locale: locale === "es" ? "en" : "es" });
@@ -143,6 +206,29 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Compact global controls (always unclipped at 360px) */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Link
+              href="/progress#account-sync"
+              aria-label={accountBadge.title}
+              title={accountBadge.title}
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-bg-elevated text-text-primary transition-colors hover:border-accent sm:w-auto sm:px-2.5"
+            >
+              <AccountIcon
+                className={`h-4 w-4 shrink-0 ${
+                  accountBadge.spin ? "animate-spin text-accent-text" : ""
+                }`}
+                aria-hidden="true"
+              />
+              {accountBadge.dotClass ? (
+                <span
+                  className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${accountBadge.dotClass} sm:static sm:h-1.5 sm:w-1.5`}
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="hidden text-xs font-semibold sm:inline">
+                {accountBadge.label}
+              </span>
+            </Link>
+
             <button
               type="button"
               onClick={cycleTheme}

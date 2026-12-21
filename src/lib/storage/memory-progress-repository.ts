@@ -9,6 +9,7 @@ import {
   UserPreferencesSchema,
 } from "@/lib/contracts";
 import { PREFERENCES_RECORD_KEY } from "./db";
+import { notifyLocalStorageMutation } from "./events";
 import {
   createDefaultUserPreferences,
   type ProgressRepository,
@@ -48,6 +49,11 @@ export class InMemoryProgressRepository implements ProgressRepository {
         operation: "upsert",
         payload: validated,
       });
+      notifyLocalStorageMutation({
+        entityType: "draft",
+        entityId: validated.lessonId,
+        operation: "upsert",
+      });
     }
     return validated;
   }
@@ -60,6 +66,11 @@ export class InMemoryProgressRepository implements ProgressRepository {
         entityId: lessonId,
         operation: "delete",
         payload: { lessonId },
+      });
+      notifyLocalStorageMutation({
+        entityType: "draft",
+        entityId: lessonId,
+        operation: "delete",
       });
     }
   }
@@ -86,6 +97,11 @@ export class InMemoryProgressRepository implements ProgressRepository {
         operation: "upsert",
         payload: validated,
       });
+      notifyLocalStorageMutation({
+        entityType: "progress",
+        entityId: validated.lessonId,
+        operation: "upsert",
+      });
     }
     return validated;
   }
@@ -101,6 +117,11 @@ export class InMemoryProgressRepository implements ProgressRepository {
         entityId: lessonId,
         operation: "delete",
         payload: { lessonId },
+      });
+      notifyLocalStorageMutation({
+        entityType: "progress",
+        entityId: lessonId,
+        operation: "delete",
       });
     }
   }
@@ -167,7 +188,7 @@ export class InMemoryProgressRepository implements ProgressRepository {
     const next = UserPreferencesSchema.parse({
       ...this.preferences,
       ...patch,
-      updatedAt: new Date().toISOString(),
+      updatedAt: patch.updatedAt ?? new Date().toISOString(),
     });
     this.preferences = next;
     if (options.enqueueSync ?? true) {
@@ -176,6 +197,11 @@ export class InMemoryProgressRepository implements ProgressRepository {
         entityId: PREFERENCES_RECORD_KEY,
         operation: "upsert",
         payload: next,
+      });
+      notifyLocalStorageMutation({
+        entityType: "preferences",
+        entityId: PREFERENCES_RECORD_KEY,
+        operation: "upsert",
       });
     }
     return next;

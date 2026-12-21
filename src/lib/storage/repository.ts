@@ -19,6 +19,7 @@ export interface UserPreferencesPatch {
   locale?: Locale;
   theme?: ThemePreference;
   fontSize?: FontSizePreference;
+  updatedAt?: string;
 }
 
 export function createDefaultUserPreferences(): UserPreferences {
@@ -26,7 +27,7 @@ export function createDefaultUserPreferences(): UserPreferences {
     locale: "es",
     theme: "system",
     fontSize: "md",
-    updatedAt: new Date().toISOString(),
+    updatedAt: "1970-01-01T00:00:00.000Z",
   };
 }
 

@@ -8,6 +8,7 @@
 - [`docs/Rules.md`](./Rules.md): Reglas técnicas del stack, persistencia y verificación obligatoria.
 - [`docs/guardrails.md`](./guardrails.md): Límites de seguridad, aislamiento de ejecución y protección de alcance.
 - [`docs/Frontend.md`](./Frontend.md): Lineamientos de UI, tokens CSS claro/oscuro, `theme_color` y PWA.
+- [`docs/Backend.md`](./Backend.md): Arquitectura local-first con Supabase opcional, esquema SQL/RLS, reglas de mezcla y pasos de activación.
 - [`docs/contract.md`](./contract.md): Documentación de contratos Zod + TypeScript (`src/lib/contracts.ts`).
 - [`docs/Memory.md`](./Memory.md): Registro cronológico de decisiones y estado por fase.
 
@@ -17,6 +18,8 @@
 - `next.config.ts`: Integración de `@serwist/next` (`swSrc: "src/app/sw.ts"`, `swDest: "public/sw.js"`, precache de `/offline`) y `agentRules: false` / `experimental.agentUpgrade: false` para no autogenerar `AGENTS.md` duplicando `docs/Agents.md`.
 - `postcss.config.mjs`: Integración de Tailwind CSS v4 (`@tailwindcss/postcss`).
 - `eslint.config.mjs`: Configuración flat de ESLint con `eslint-config-next`.
+- `.env.example`: Plantilla de variables opcionales (Supabase, tutor IA y sandbox remoto).
+- `supabase/migrations/001_user_accounts_and_sync.sql`: Esquema SQL reproducible e idempotente (`profiles`, `learning_progress`, `code_drafts`, `tutor_usage`), RLS estricto `auth.uid() = user_id`, triggers `updated_at` y creación automática de perfil.
 
 ## Aplicación y PWA (`src/app/` y `public/`)
 - `src/app/layout.tsx`: Layout raíz envuelto en `AppPreferencesProvider`, con metadata PWA y `viewport.themeColor` sincronizado para claro y oscuro.
@@ -31,13 +34,15 @@
 - `src/app/offline/page.tsx` y `src/app/offline/OfflineRetryButton.tsx`: Página de respaldo sin conexión.
 - `src/app/learn/[lessonId]/page.tsx`, `loading.tsx` y `not-found.tsx`: Ruta SSG/interactiva del espacio de aprendizaje universal (`/learn/[lessonId]`, resolviendo por `id`, `slug` o número de lección) con *skeleton* de carga y respaldo 404 navegable.
 - `src/app/api/execute/route.ts`: Endpoint `/api/execute` con contrato `json_stdio_v1` (delega a `handleJsonStdioV1Execute`; responde con estado claro `runner_unavailable` cuando no hay runner remoto conectado).
-- `src/app/api/tutor/route.ts`: Endpoint `POST /api/tutor` validado con `TutorRequestSchema` (Zod), control de límites de entrada, *rate limit* (`429` con `Retry-After`), *timeout* de proveedor y respuesta honesta de respaldo (`mode: "provider_unavailable"`) cuando no hay API key configurada o el proveedor falla.
+- `src/app/api/tutor/route.ts`: Endpoint `POST /api/tutor` validado con `TutorRequestSchema` (Zod), control de límites de entrada, *rate limit* (`429` con `Retry-After`), *timeout* de proveedor, respuesta honesta de respaldo (`mode: "provider_unavailable"`) y registro *best-effort* en `tutor_usage` cuando Supabase y la sesión están activos.
+- `src/app/auth/callback/route.ts`: Ruta de confirmación para enlaces mágicos y OAuth (`exchangeCodeForSession` / `verifyOtp`) con redirección segura y respaldo limpio a `/progress?auth=local_only` sin Supabase.
 - `public/icons/`: Iconos PNG generados (`icon-192x192.png`, `icon-512x512.png`, `icon-maskable-512x512.png`, `apple-touch-icon.png`).
 
 ## Núcleo y capas (`src/lib/`, `src/components/`, `content/`, `scripts/`)
 - `src/lib/contracts.ts`: Esquemas Zod y tipos TypeScript (`ExecutionLimits`, `LanguagePack`, `Lesson`, `UniversalLesson`, `TestCase`, `ExecutionResult`, `TutorRequest` y contratos de almacenamiento).
 - `src/lib/theme.ts`: Constantes `THEME_COLORS` y sincronización cliente de `data-theme`, `data-font-size` y todos los `<meta name="theme-color">` (estáticos y dinámicos).
-- `src/lib/storage/`: Capa IndexedDB con `idb` y `ProgressRepository` desacoplado (`repository.ts`, `db.ts`, `indexeddb-progress-repository.ts`, `memory-progress-repository.ts`, `fundamentals-progress.ts` para progreso de los 12 módulos de fundamentos bajo prefijo `fundamentals::*`, `stats.ts` para estado de lección/continuar/rachas locales y espacio de nombres `sandbox::*`, `backup.ts` para exportación/importación validada con Zod y reinicio seguro, `__tests__/storage-utils.test.ts`, `index.ts`).
+- `src/lib/storage/`: Capa IndexedDB con `idb` y `ProgressRepository` desacoplado (`repository.ts`, `db.ts`, `events.ts` para notificaciones de mutación local, `indexeddb-progress-repository.ts`, `memory-progress-repository.ts`, `fundamentals-progress.ts` para progreso de los 12 módulos de fundamentos bajo prefijo `fundamentals::*`, `stats.ts` para estado de lección/continuar/rachas locales y espacio de nombres `sandbox::*`, `backup.ts` para exportación/importación validada con Zod y reinicio seguro, `cloud-sync.ts` con funciones puras de *merge*, adaptador Supabase, migración de invitado y sync offline-first, `__tests__/storage-utils.test.ts`, `__tests__/cloud-sync.test.ts`, `index.ts`).
+- `src/lib/auth/`: Configuración segura y opcional de Supabase (`supabase-config.ts` con validación limpia sin errores si faltan variables, `client.ts` singleton navegador, `server.ts` request-scoped SSR, `index.ts`).
 - `src/lib/execution/`: Motor extensible de ejecución segura:
   - `pack-schema.ts` y `registry.ts`: Esquemas Zod y registro `LanguagePackRegistry` para los paquetes declarativos con metadatos honestos (`local_instant`, `local_on_demand`, `server_sandbox`, `logic_only`) y límites estrictos por paquete.
   - `guards.ts`: Validación previa de `source_max_kb`, truncamiento seguro UTF-8 de `stdout`/`stderr` con aviso legible y evaluación de `TestCase`.
@@ -70,14 +75,16 @@
   - `__tests__/fundamentals-guide.test.ts`: Pruebas unitarias del esquema Zod (casos válidos y negativos, incluyendo unión discriminada y presets obligatorios en módulos de código), cobertura de módulos 1, 10, 11 y 12, resolución segura de presets y helpers de progreso/respaldo/reinicio de fundamentos.
 - `src/components/shell/`: Shell común y preferencias globales:
   - `AppPreferencesProvider.tsx`: Contexto global que hidrata y persiste preferencias en `IndexedDB`, sincroniza tema/`theme_color`/idioma/tamaño de fuente en el DOM y detecta el estado real `online`/`offline` del navegador con `useSyncExternalStore`.
+  - `AuthSyncProvider.tsx`: Contexto global opcional de sesión Supabase y sincronización en segundo plano (`local_mode`, `syncing`, `synced`, `pending_connection`, `error`) con migración automática de invitado al primer login y reintento automático al dispararse `online`.
   - `OfflineBanner.tsx`: Aviso discreto accesible (`role="status"`) cuando el navegador pierde conexión.
-  - `AppShell.tsx` e `index.ts`: Barra superior de escritorio (`DESKTOP_NAV_ITEMS`: `Ruta`, `Fundamentos`, `Práctica`, `Explorar`, `Progreso` + controles rápidos de tema e idioma), navegación inferior fija móvil limpia de 4 rutas (`MAIN_NAV_ITEMS`) desde 360 px y enlace de salto por teclado.
+  - `AppShell.tsx` e `index.ts`: Barra superior de escritorio (`DESKTOP_NAV_ITEMS`: `Ruta`, `Fundamentos`, `Práctica`, `Explorar`, `Progreso` + indicador discreto de sesión/sync + controles rápidos de tema e idioma), navegación inferior fija móvil limpia de 4 rutas (`MAIN_NAV_ITEMS`) desde 360 px y enlace de salto por teclado.
 - `src/components/views/`: Las vistas principales conectadas:
   - `LearningPathView.tsx`: Portada de **Ruta (`/`)** con progreso, CTA «Continuar donde lo dejaste», tarjeta destacada «Empieza aquí: Fundamentos del lenguaje» (`X/12 módulos`) y mapa visual de las 5 lecciones semilla.
   - `FundamentalsView.tsx`: Vista interactiva de **Fundamentos del lenguaje (`/fundamentals`)** con stepper de 12 módulos (sidebar en escritorio y selector compacto en móvil 360 px), progreso en `IndexedDB`, inspector clicable de símbolos/comandos/peticiones (qué es, para qué sirve, ejemplo corto y error más común), comparador multi-lenguaje Python/JavaScript/Rust (módulos 1–10, pestañas y vista paralela), comparador práctico comando/petición vs. respuesta esperada (módulos 11–12) y CTA «Probar este ejemplo» hacia `/practice?lang=...&preset=<moduleId>` en módulos de código.
   - `PracticeView.tsx`: **Práctica (`/practice`)** con repaso rápido, selector de los 15 lenguajes con estado honesto, carga segura de presets `?lang=...&preset=<moduleId>` sin sobrescribir borradores `sandbox::<lang>`, ejecución real bajo demanda de Python (Pyodide) con progreso y aviso offline, CodeMirror 6 y vista previa aislada `iframe sandbox="allow-scripts"`.
   - `ExploreView.tsx`: **Explorar (`/explore`)** con búsqueda, filtros por disponibilidad (`Listo en tu navegador`, `Carga bajo demanda`, `Sandbox remoto`, `Solo lógica`), explicación sencilla, límites aplicados y conceptos universales.
-  - `ProgressSettingsView.tsx` e `index.ts`: **Progreso y ajustes (`/progress`)** con KPIs locales, calendario de últimos 7 días, desglose por lección y por módulo de **Fundamentos del lenguaje (`X/12`)**, controles en vivo de idioma/tema/fuente, exportación/importación JSON validada con Zod y reinicio en 2 pasos.
+  - `AccountSyncCard.tsx`: Tarjeta de **Cuenta y sincronización** para `/progress#account-sync` con estado visible (`Modo local`, `Sincronizado`, `Pendiente de conexión`), correo/contraseña, enlace mágico, botones preparados para Google/GitHub, «Sincronizar ahora» y «Cerrar sesión».
+  - `ProgressSettingsView.tsx` e `index.ts`: **Progreso y ajustes (`/progress`)** con tarjeta de cuenta/sync, KPIs locales, calendario de últimos 7 días, desglose por lección y por módulo de **Fundamentos del lenguaje (`X/12`)**, controles en vivo de idioma/tema/fuente, exportación/importación JSON validada con Zod y reinicio en 2 pasos.
 - `src/components/workspace/`: Componentes del espacio de aprendizaje adaptativo (`/learn/[lessonId]`):
   - `LessonWorkspace.tsx`: Contenedor principal adaptativo conectado a `useAppPreferences()`, `OfflineBanner` y al estado de carga diferida de Pyodide vía `useSyncExternalStore` (*split-pane* redimensionable en escritorio/tablet horizontal con enlaces rápidos a las 4 vistas y pestañas `Lección` | `Tutor socrático`; pestañas `Aprender` | `Código` | `Salida` | `Tutor` en móvil desde 360 px; ejecución real de JavaScript y Python con validación de `testCases` y sincronización de borradores y progreso en `IndexedDB`).
   - `LessonPanel.tsx` y `MarkdownContent.tsx`: Panel de explicación conceptual, widget diferido, instrucciones del reto y navegación entre lecciones.
