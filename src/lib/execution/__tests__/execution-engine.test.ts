@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { Worker as NodeWorker } from "node:worker_threads";
 
 import { UniversalLessonSchema } from "@/lib/contracts";
@@ -1135,5 +1136,147 @@ describe("PythonPyodideRunner (Wave 2): Lazy Worker, Progress, Stdin/Stdout/Stde
     assert.ok(src.indexOf("await self.loadPyodide") < src.indexOf("lockDownNetworkApis();"));
 
     pyRunner.dispose();
+  });
+
+  it("serializes Python bootstrap cleanly into the worker Blob without unterminated string literals", async () => {
+    const workerSource = buildPyodideWorkerSource();
+    const blob = new Blob([workerSource], { type: "application/javascript" });
+    const blobSource = await blob.text();
+
+    assert.ok(
+      blobSource.includes("/pyodide\\.asm\\.js(\\?.*)?$/"),
+      "Expected worker source to preserve the pyodide.asm.js regex literal",
+    );
+
+    let capturedPythonSource = "";
+    let blobUrlCounter = 0;
+
+    interface MockWorkerSandbox {
+      self?: MockWorkerSandbox;
+      postMessage: (msg: PyodideWorkerOutboundMessage) => void;
+      fetch: (input: string | URL) => Promise<Response>;
+      importScripts: (...urls: string[]) => void;
+      URL: {
+        createObjectURL: (obj: Blob) => string;
+        revokeObjectURL: (url: string) => void;
+      };
+      Blob: typeof Blob;
+      Headers: typeof Headers;
+      Response: typeof Response;
+      Uint8Array: typeof Uint8Array;
+      Date: typeof Date;
+      loadPyodide?: () => Promise<{
+        runPythonAsync: (pyCode: string) => Promise<void>;
+        globals: { get: (name: string) => () => null };
+      }>;
+      onmessage?: (event: { data: PyodideWorkerInboundMessage }) => void;
+    }
+
+    let resolveReady!: () => void;
+    let rejectReady!: (err: Error) => void;
+    const readyPromise = new Promise<void>((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
+    });
+
+    const sandbox: MockWorkerSandbox = {
+      postMessage(msg: PyodideWorkerOutboundMessage) {
+        if (msg.type === "ready") {
+          resolveReady();
+        } else if (msg.type === "init_error") {
+          rejectReady(new Error(msg.message));
+        }
+      },
+      async fetch() {
+        return new Response("/* mock pyodide asset */", {
+          status: 200,
+          headers: { "content-type": "application/javascript" },
+        });
+      },
+      importScripts() {
+        sandbox.loadPyodide = async () => ({
+          async runPythonAsync(pyCode: string) {
+            capturedPythonSource = pyCode;
+          },
+          globals: {
+            get() {
+              return () => null;
+            },
+          },
+        });
+      },
+      URL: {
+        createObjectURL() {
+          blobUrlCounter += 1;
+          return `blob:mock-${blobUrlCounter}`;
+        },
+        revokeObjectURL() {},
+      },
+      Blob,
+      Headers,
+      Response,
+      Uint8Array,
+      Date,
+    };
+    sandbox.self = sandbox;
+
+    vm.runInNewContext(blobSource, sandbox);
+    const onMessage = sandbox.onmessage;
+    if (typeof onMessage !== "function") {
+      assert.fail("Expected worker script to register self.onmessage");
+    }
+
+    onMessage({
+      data: {
+        type: "init",
+        indexURL: "https://cdn.example.test/pyodide/",
+        estimatedTotalBytes: 1024 * 1024,
+        cacheName: "test-cache",
+      },
+    });
+
+    await readyPromise;
+
+    assert.ok(capturedPythonSource.length > 0);
+    assert.ok(
+      capturedPythonSource.includes("class _BoundedStream(io.TextIOBase):"),
+    );
+    assert.ok(capturedPythonSource.includes("def _codelearn_run("));
+    assert.equal(capturedPythonSource.includes("\r"), false);
+    assert.ok(capturedPythonSource.includes("return line.rstrip('\\r\\n')"));
+    assert.ok(
+      capturedPythonSource.includes("err_stream.write(formatted + '\\n')"),
+    );
+    assert.ok(capturedPythonSource.includes("err_stream.write(msg + '\\n')"));
+
+    const lines = capturedPythonSource.split("\n");
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+      const line = lines[lineIdx] ?? "";
+      let quote: "'" | '"' | null = null;
+      let escaped = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (quote !== null) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch === "\\") {
+            escaped = true;
+          } else if (ch === quote) {
+            quote = null;
+          }
+        } else if (ch === "#") {
+          break;
+        } else if (ch === "'" || ch === '"') {
+          quote = ch;
+        }
+      }
+
+      assert.equal(
+        quote,
+        null,
+        `Unterminated string literal on Python bootstrap line ${lineIdx + 1}: ${line}`,
+      );
+    }
   });
 });
