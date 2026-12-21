@@ -29,6 +29,7 @@ import {
 import { AppShell, useAppPreferences, useAuthSync } from "@/components/shell";
 import { AccountSyncCard } from "./AccountSyncCard";
 import {
+  FUNDAMENTALS_BLOCKS,
   type FundamentalsModule,
   getAllFundamentalsModules,
 } from "@/content/fundamentals-guide";
@@ -535,8 +536,8 @@ export function ProgressSettingsView({
               })}
             </ul>
           </div>
-          {/* Fundamentals breakdown */}
-          <div className="rounded-2xl border border-border-subtle bg-bg-surface p-4 sm:p-5">
+          {/* Fundamentals breakdown with per-block independent progress bars */}
+          <div className="studio-card-3d rounded-2xl p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BookOpen
@@ -566,7 +567,7 @@ export function ProgressSettingsView({
                   ? "Porcentaje de módulos de fundamentos completados"
                   : "Percentage of fundamentals modules completed"
               }
-              className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-bg-elevated"
+              className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-bg-elevated"
             >
               <div
                 style={{ width: `${fundamentalsStats.completionPercent}%` }}
@@ -574,7 +575,54 @@ export function ProgressSettingsView({
               />
             </div>
 
-            <ul className="mt-3 divide-y divide-border-subtle">
+            {/* Per-block independent progress summary */}
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {FUNDAMENTALS_BLOCKS.map((block) => {
+                const blockMods = fundamentalsModules.filter(
+                  (m) => m.block === block.id,
+                );
+                if (blockMods.length === 0) return null;
+                const blockDone = blockMods.filter((m) =>
+                  fundamentalsStats.completedIds.has(m.id),
+                ).length;
+                const blockPct = Math.round(
+                  (blockDone / blockMods.length) * 100,
+                );
+                return (
+                  <div
+                    key={block.id}
+                    className="rounded-xl border border-border-subtle bg-bg-primary p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
+                      <span className="text-accent-text">
+                        {block.shortLabel[locale]}
+                      </span>
+                      <span className="font-mono text-text-primary">
+                        {blockDone}/{blockMods.length}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] font-semibold text-text-primary">
+                      {block.title[locale]}
+                    </p>
+                    <div
+                      role="progressbar"
+                      aria-valuenow={blockPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${block.shortLabel[locale]}: ${blockPct}%`}
+                      className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-elevated"
+                    >
+                      <div
+                        style={{ width: `${blockPct}%` }}
+                        className="h-full rounded-full bg-status-success transition-all duration-300"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <ul className="mt-4 divide-y divide-border-subtle">
               {fundamentalsModules.map((mod) => {
                 const isDone = fundamentalsStats.completedIds.has(mod.id);
                 return (
@@ -586,6 +634,9 @@ export function ProgressSettingsView({
                       href={`/fundamentals?module=${mod.id}`}
                       className="min-w-0 flex-1 text-xs font-semibold text-text-primary hover:text-accent-text hover:underline sm:text-sm"
                     >
+                      <span className="mr-1.5 rounded bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-accent-text">
+                        B{mod.block}
+                      </span>
                       {mod.order}. {mod.title[locale]}
                     </Link>
                     <div className="flex shrink-0 items-center gap-2">

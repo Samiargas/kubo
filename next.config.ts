@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
 const revision = crypto.randomUUID();
 
 const withSerwist = withSerwistInit({
@@ -9,7 +10,7 @@ const withSerwist = withSerwistInit({
   swDest: "public/sw.js",
   cacheOnNavigation: true,
   reloadOnOnline: true,
-  disable: process.env.NODE_ENV === "development",
+  disable: isDev,
   additionalPrecacheEntries: [{ url: "/offline", revision }],
 });
 
@@ -35,12 +36,22 @@ const connectSrcOrigins = Array.from(
     "wss://*.supabase.co",
     "https://cdn.jsdelivr.net",
     ...resolveExtraSupabaseOrigins(),
+    ...(isDev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : []),
   ]),
 ).join(" ");
 
+const scriptSrc = [
+  "'self'",
+  "'unsafe-inline'",
+  ...(isDev ? ["'unsafe-eval'"] : []),
+  "'wasm-unsafe-eval'",
+  "blob:",
+  "https://cdn.jsdelivr.net",
+].join(" ");
+
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net",
+  `script-src ${scriptSrc}`,
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",

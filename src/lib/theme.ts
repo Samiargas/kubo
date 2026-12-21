@@ -3,8 +3,8 @@ export type ResolvedTheme = "light" | "dark";
 export type FontSizePreference = "sm" | "md" | "lg" | "xl";
 
 export const THEME_COLORS: Readonly<Record<ResolvedTheme, string>> = {
-  light: "#f8fafc",
-  dark: "#0b1120",
+  light: "#f5f9f6",
+  dark: "#0b1412",
 };
 
 export function resolveTheme(

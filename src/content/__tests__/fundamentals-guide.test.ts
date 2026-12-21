@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  FUNDAMENTALS_BLOCKS,
   FUNDAMENTALS_GUIDE,
   FundamentalsGuideSchema,
   getAllFundamentalsModules,
   getFundamentalsModuleById,
+  getFundamentalsModulesByBlock,
   getFundamentalsSandboxPreset,
+  SURVIVAL_TECH_GLOSSARY,
+  TechGlossarySchema,
 } from "@/content/fundamentals-guide";
 import { getAllUniversalLessons } from "@/lib/content/universal-lessons";
 import {
@@ -26,14 +30,44 @@ import {
 
 const universalLessons = getAllUniversalLessons();
 
+const ORIGINAL_12_IDS = [
+  "symbols-map",
+  "variables-types",
+  "operators-logic",
+  "decisions-conditionals",
+  "loops-iteration",
+  "collections-indexing",
+  "functions-scope",
+  "reading-errors-tracebacks",
+  "how-languages-work",
+  "classes-objects",
+  "terminal-and-git",
+  "frontend-backend-api-db",
+] as const;
+
+const NEW_BLOCK_0_IDS = [
+  "computer-inside-files-paths",
+  "internet-domains-ports-cache",
+  "terminal-without-fear",
+  "survival-tech-english-unblock",
+] as const;
+
+const NEW_BLOCK_7_IDS = [
+  "data-traps-before-coding",
+  "basic-security-backups",
+  "design-for-real-people-pwa",
+  "project-folder-map",
+] as const;
+
 describe("FUNDAMENTALS_GUIDE schema and content", () => {
-  it("validates all 12 ordered bilingual modules against FundamentalsGuideSchema", () => {
+  it("validates all ordered bilingual modules across Blocks 0..7", () => {
     const parsed = FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE);
     assert.equal(parsed.success, true);
-    assert.equal(FUNDAMENTALS_GUIDE.length, 12);
+    assert.equal(FUNDAMENTALS_GUIDE.length, 20);
+    assert.equal(FUNDAMENTALS_BLOCKS.length, 8);
 
     const allModules = getAllFundamentalsModules();
-    assert.equal(allModules.length, 12);
+    assert.equal(allModules.length, FUNDAMENTALS_GUIDE.length);
 
     const seenIds = new Set<string>();
     allModules.forEach((mod, index) => {
@@ -41,6 +75,7 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       assert.equal(seenIds.has(mod.id), false);
       seenIds.add(mod.id);
 
+      assert.ok(mod.block >= 0 && mod.block <= 7);
       assert.ok(mod.title.es.trim().length > 0);
       assert.ok(mod.title.en.trim().length > 0);
       assert.ok(mod.subtitle.es.trim().length > 0);
@@ -51,8 +86,7 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       assert.ok(mod.keyTakeaways.en.length >= 2);
       assert.ok(mod.anatomyTokens.length >= 3);
 
-      if (mod.order <= 10) {
-        assert.equal(mod.comparator.kind, "languages");
+      if (mod.comparator.kind === "languages") {
         assert.ok(mod.comparator.python.code.trim().length > 0);
         assert.ok(mod.comparator.javascript.code.trim().length > 0);
         assert.ok(mod.comparator.rust.code.trim().length > 0);
@@ -64,7 +98,6 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
         assert.ok(mod.comparator.items.length >= 2);
       }
 
-      // Every tokenId referenced inside interactiveSnippet must exist
       const tokenIds = new Set(mod.anatomyTokens.map((t) => t.id));
       for (const line of mod.interactiveSnippet.lines) {
         for (const part of line) {
@@ -79,10 +112,18 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
     });
   });
 
-  it("covers all required topics in Module 1, 10, 11, and 12", () => {
+  it("preserves all 12 original module IDs and their core tokens", () => {
+    for (const id of ORIGINAL_12_IDS) {
+      const mod = getFundamentalsModuleById(id);
+      assert.ok(mod, `Missing preserved module "${id}"`);
+      assert.ok(
+        mod.block >= 1 && mod.block <= 6,
+        `Original module "${id}" should sit in Blocks 1..6`,
+      );
+    }
+
     const mod1 = getFundamentalsModuleById("symbols-map");
     assert.ok(mod1);
-    assert.equal(mod1.order, 1);
     const mod1Tokens = new Set(mod1.anatomyTokens.map((t) => t.id));
     for (const id of [
       "parens",
@@ -95,19 +136,17 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       "comments",
       "indentation",
     ]) {
-      assert.ok(mod1Tokens.has(id), `Module 1 missing required token "${id}"`);
+      assert.ok(mod1Tokens.has(id), `symbols-map missing token "${id}"`);
     }
 
     const mod10 = getFundamentalsModuleById("classes-objects");
     assert.ok(mod10);
-    assert.equal(mod10.order, 10);
     const mod10Tokens = new Set(mod10.anatomyTokens.map((t) => t.id));
     assert.ok(mod10Tokens.has("class_kw"));
     assert.ok(mod10Tokens.has("self_this"));
 
     const mod11 = getFundamentalsModuleById("terminal-and-git");
     assert.ok(mod11);
-    assert.equal(mod11.order, 11);
     const mod11Tokens = new Set(mod11.anatomyTokens.map((t) => t.id));
     for (const id of [
       "nav_cmds",
@@ -118,12 +157,11 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       "git_branch",
       "git_merge",
     ]) {
-      assert.ok(mod11Tokens.has(id), `Module 11 missing required token "${id}"`);
+      assert.ok(mod11Tokens.has(id), `terminal-and-git missing token "${id}"`);
     }
 
     const mod12 = getFundamentalsModuleById("frontend-backend-api-db");
     assert.ok(mod12);
-    assert.equal(mod12.order, 12);
     const mod12Tokens = new Set(mod12.anatomyTokens.map((t) => t.id));
     for (const id of [
       "http_get",
@@ -134,14 +172,77 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
       "status_500",
       "env_vars",
     ]) {
-      assert.ok(mod12Tokens.has(id), `Module 12 missing required token "${id}"`);
+      assert.ok(
+        mod12Tokens.has(id),
+        `frontend-backend-api-db missing token "${id}"`,
+      );
+    }
+  });
+
+  it("includes the 4 new Block 0 and 4 new Block 7 modules with labs and quick checks", () => {
+    const block0 = getFundamentalsModulesByBlock(0);
+    const block7 = getFundamentalsModulesByBlock(7);
+    assert.equal(block0.length, 4);
+    assert.equal(block7.length, 4);
+
+    for (const id of NEW_BLOCK_0_IDS) {
+      const mod = getFundamentalsModuleById(id);
+      assert.ok(mod, `Missing Block 0 module "${id}"`);
+      assert.equal(mod.block, 0);
+      assert.equal(mod.level, "basic");
+      assert.ok(mod.interactiveLab);
+      assert.ok(mod.quickCheck);
+    }
+
+    for (const id of NEW_BLOCK_7_IDS) {
+      const mod = getFundamentalsModuleById(id);
+      assert.ok(mod, `Missing Block 7 module "${id}"`);
+      assert.equal(mod.block, 7);
+      assert.equal(mod.level, "practical");
+      assert.ok(mod.interactiveLab);
+      assert.ok(mod.quickCheck);
+    }
+  });
+
+  it("validates the survival tech English glossary (35–45 terms with required words)", () => {
+    const parsed = TechGlossarySchema.safeParse(SURVIVAL_TECH_GLOSSARY);
+    assert.equal(parsed.success, true);
+    assert.ok(
+      SURVIVAL_TECH_GLOSSARY.length >= 35 &&
+        SURVIVAL_TECH_GLOSSARY.length <= 45,
+    );
+
+    const ids = new Set(SURVIVAL_TECH_GLOSSARY.map((e) => e.id));
+    for (const required of [
+      "string",
+      "array",
+      "object",
+      "return",
+      "branch",
+      "commit",
+      "merge",
+      "timeout",
+      "refused",
+      "undefined",
+      "null",
+      "build",
+      "deploy",
+      "env",
+      "cache",
+      "localhost",
+      "bug",
+      "parse",
+      "render",
+    ]) {
+      assert.ok(ids.has(required), `Glossary missing required word "${required}"`);
     }
   });
 
   it("rejects invalid guide payloads via Zod", () => {
-    // Fewer than 12 modules
+    // Fewer than 20 modules
     assert.equal(
-      FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE.slice(0, 11)).success,
+      FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE.slice(0, 19))
+        .success,
       false,
     );
 
@@ -172,37 +273,50 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
 
     // Non-contiguous order (gap)
     const gapOrder = structuredClone(FUNDAMENTALS_GUIDE);
-    assert.ok(gapOrder[11]);
-    gapOrder[11].order = 15;
+    const last = gapOrder[gapOrder.length - 1];
+    assert.ok(last);
+    last.order = 99;
     assert.equal(FundamentalsGuideSchema.safeParse(gapOrder).success, false);
 
     // Code module missing sandboxPresets
     const missingPreset = structuredClone(FUNDAMENTALS_GUIDE);
-    assert.ok(missingPreset[9]);
-    delete missingPreset[9].sandboxPresets;
+    const trapsMod = missingPreset.find(
+      (m) => m.id === "data-traps-before-coding",
+    );
+    assert.ok(trapsMod);
+    delete trapsMod.sandboxPresets;
     assert.equal(
       FundamentalsGuideSchema.safeParse(missingPreset).success,
       false,
     );
+
+    // Decreasing block order
+    const badBlock = structuredClone(FUNDAMENTALS_GUIDE);
+    assert.ok(badBlock[0]);
+    badBlock[0].block = 7;
+    assert.equal(FundamentalsGuideSchema.safeParse(badBlock).success, false);
   });
 
-  it("resolves sandbox presets safely for code modules (1-10) and returns null for non-code modules (11-12)", () => {
+  it("resolves sandbox presets safely for code modules and returns null for non-code modules", () => {
     const pyPreset = getFundamentalsSandboxPreset("symbols-map", "python");
     assert.ok(pyPreset);
     assert.equal(pyPreset.language, "python");
     assert.equal(pyPreset.module.id, "symbols-map");
     assert.ok(pyPreset.code.includes("print("));
 
-    const classPy = getFundamentalsSandboxPreset("classes-objects", "python");
-    assert.ok(classPy);
-    assert.ok(classPy.code.includes("class Usuario"));
+    const trapsPy = getFundamentalsSandboxPreset(
+      "data-traps-before-coding",
+      "python",
+    );
+    assert.ok(trapsPy);
+    assert.ok(trapsPy.code.includes("frutas[0]"));
 
-    const classJs = getFundamentalsSandboxPreset(
-      "classes-objects",
+    const trapsJs = getFundamentalsSandboxPreset(
+      "data-traps-before-coding",
       "javascript",
     );
-    assert.ok(classJs);
-    assert.ok(classJs.code.includes("class Usuario"));
+    assert.ok(trapsJs);
+    assert.ok(trapsJs.code.includes("Number("));
 
     const jsPreset = getFundamentalsSandboxPreset(
       "how-languages-work",
@@ -214,9 +328,16 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
     assert.ok(jsPreset.code.includes("readInput()"));
 
     // Non-code modules return null
-    assert.equal(getFundamentalsSandboxPreset("terminal-and-git", "python"), null);
     assert.equal(
-      getFundamentalsSandboxPreset("frontend-backend-api-db", "javascript"),
+      getFundamentalsSandboxPreset("terminal-and-git", "python"),
+      null,
+    );
+    assert.equal(
+      getFundamentalsSandboxPreset("computer-inside-files-paths", "javascript"),
+      null,
+    );
+    assert.equal(
+      getFundamentalsSandboxPreset("basic-security-backups", "python"),
       null,
     );
 
@@ -230,7 +351,7 @@ describe("FUNDAMENTALS_GUIDE schema and content", () => {
 });
 
 describe("fundamentals IndexedDB progress helpers", () => {
-  it("sets, toggles, lists, and calculates stats for completed modules", async () => {
+  it("sets, toggles, lists, and calculates dynamic stats for completed modules", async () => {
     const repo = new InMemoryProgressRepository();
     const validIds = new Set(FUNDAMENTALS_GUIDE.map((m) => m.id));
 
@@ -242,14 +363,14 @@ describe("fundamentals IndexedDB progress helpers", () => {
     );
     await setFundamentalsModuleCompleted(
       repo,
-      "variables-types",
+      "computer-inside-files-paths",
       true,
       "2026-12-20T11:00:00.000Z",
     );
     const completed = await listCompletedFundamentalsIds(repo, validIds);
     assert.equal(completed.size, 2);
     assert.ok(completed.has("symbols-map"));
-    assert.ok(completed.has("variables-types"));
+    assert.ok(completed.has("computer-inside-files-paths"));
 
     const saved = await repo.getProgress(
       makeFundamentalsProgressKey("symbols-map"),
@@ -267,14 +388,15 @@ describe("fundamentals IndexedDB progress helpers", () => {
     assert.equal(toggledOff, false);
 
     const progressList = await repo.listProgress();
+    const total = FUNDAMENTALS_GUIDE.length;
     const stats = calculateFundamentalsStats(
       FUNDAMENTALS_GUIDE.map((m) => m.id),
       progressList,
     );
     assert.equal(stats.completedCount, 1);
-    assert.equal(stats.totalModules, 12);
-    assert.equal(stats.completionPercent, 8);
-    assert.equal(stats.completedIds.has("variables-types"), true);
+    assert.equal(stats.totalModules, total);
+    assert.equal(stats.completionPercent, Math.round((1 / total) * 100));
+    assert.equal(stats.completedIds.has("computer-inside-files-paths"), true);
     assert.equal(stats.completedIds.has("symbols-map"), false);
   });
 

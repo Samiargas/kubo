@@ -1,245 +1,112 @@
-import { z } from "zod";
-import { LocalizedTextSchema } from "@/lib/contracts";
+import {
+  BLOCK_0_MODULES,
+  BLOCK_7_MODULES,
+} from "./fundamentals-beginner-modules";
+import {
+  SURVIVAL_TECH_GLOSSARY,
+  TECH_GLOSSARY_CATEGORY_LABELS,
+  TechGlossaryCategorySchema,
+  TechGlossaryEntrySchema,
+  TechGlossarySchema,
+  type TechGlossaryCategory,
+  type TechGlossaryEntry,
+} from "./fundamentals-glossary";
+import {
+  FUNDAMENTALS_BLOCKS,
+  FundamentalsAnatomyTokenSchema,
+  FundamentalsBlockIdSchema,
+  FundamentalsComparatorSchema,
+  FundamentalsGuideSchema,
+  FundamentalsInteractiveLabKindSchema,
+  FundamentalsInteractiveLinePartSchema,
+  FundamentalsInteractiveSnippetSchema,
+  FundamentalsLanguageExampleSchema,
+  FundamentalsLanguageSchema,
+  FundamentalsLevelSchema,
+  FundamentalsModuleSchema,
+  FundamentalsPracticalPairSchema,
+  FundamentalsQuickCheckSchema,
+  FundamentalsRelatedModuleSchema,
+  FundamentalsSandboxLangSchema,
+  FundamentalsSandboxPresetSchema,
+  FundamentalsSnippetLanguageSchema,
+  type FundamentalsAnatomyToken,
+  type FundamentalsBlockId,
+  type FundamentalsBlockMeta,
+  type FundamentalsComparator,
+  type FundamentalsGuide,
+  type FundamentalsInteractiveLabKind,
+  type FundamentalsInteractiveLinePart,
+  type FundamentalsInteractiveSnippet,
+  type FundamentalsLanguage,
+  type FundamentalsLanguageExample,
+  type FundamentalsLevel,
+  type FundamentalsModule,
+  type FundamentalsPracticalPair,
+  type FundamentalsQuickCheck,
+  type FundamentalsRelatedModule,
+  type FundamentalsSandboxLang,
+  type FundamentalsSandboxPreset,
+  type FundamentalsSnippetLanguage,
+} from "./fundamentals-types";
+
+export {
+  FUNDAMENTALS_BLOCKS,
+  FundamentalsAnatomyTokenSchema,
+  FundamentalsBlockIdSchema,
+  FundamentalsComparatorSchema,
+  FundamentalsGuideSchema,
+  FundamentalsInteractiveLabKindSchema,
+  FundamentalsInteractiveLinePartSchema,
+  FundamentalsInteractiveSnippetSchema,
+  FundamentalsLanguageExampleSchema,
+  FundamentalsLanguageSchema,
+  FundamentalsLevelSchema,
+  FundamentalsModuleSchema,
+  FundamentalsPracticalPairSchema,
+  FundamentalsQuickCheckSchema,
+  FundamentalsRelatedModuleSchema,
+  FundamentalsSandboxLangSchema,
+  FundamentalsSandboxPresetSchema,
+  FundamentalsSnippetLanguageSchema,
+  SURVIVAL_TECH_GLOSSARY,
+  TECH_GLOSSARY_CATEGORY_LABELS,
+  TechGlossaryCategorySchema,
+  TechGlossaryEntrySchema,
+  TechGlossarySchema,
+  type FundamentalsAnatomyToken,
+  type FundamentalsBlockId,
+  type FundamentalsBlockMeta,
+  type FundamentalsComparator,
+  type FundamentalsGuide,
+  type FundamentalsInteractiveLabKind,
+  type FundamentalsInteractiveLinePart,
+  type FundamentalsInteractiveSnippet,
+  type FundamentalsLanguage,
+  type FundamentalsLanguageExample,
+  type FundamentalsLevel,
+  type FundamentalsModule,
+  type FundamentalsPracticalPair,
+  type FundamentalsQuickCheck,
+  type FundamentalsRelatedModule,
+  type FundamentalsSandboxLang,
+  type FundamentalsSandboxPreset,
+  type FundamentalsSnippetLanguage,
+  type TechGlossaryCategory,
+  type TechGlossaryEntry,
+};
 
 // ---------------------------------------------------------------------------
-// Zod Schemas & Types (browser-safe, zero Node-only imports)
+// 12 Existing Core Bilingual Modules (Blocks 1..6, Orders 5..16)
+// IDs & content preserved verbatim for IndexedDB / Supabase compatibility
 // ---------------------------------------------------------------------------
 
-export const FundamentalsLanguageSchema = z.enum([
-  "python",
-  "javascript",
-  "rust",
-]);
-export type FundamentalsLanguage = z.infer<typeof FundamentalsLanguageSchema>;
-
-export const FundamentalsSandboxLangSchema = z.enum(["python", "javascript"]);
-export type FundamentalsSandboxLang = z.infer<
-  typeof FundamentalsSandboxLangSchema
->;
-
-export const FundamentalsLevelSchema = z.enum([
-  "zero",
-  "core",
-  "pro_foundations",
-]);
-export type FundamentalsLevel = z.infer<typeof FundamentalsLevelSchema>;
-
-export const FundamentalsAnatomyTokenSchema = z.object({
-  id: z.string().min(1),
-  symbol: z.string().min(1),
-  name: LocalizedTextSchema,
-  purpose: LocalizedTextSchema,
-  shortExample: z.string().min(1),
-  commonMistake: LocalizedTextSchema,
-});
-export type FundamentalsAnatomyToken = z.infer<
-  typeof FundamentalsAnatomyTokenSchema
->;
-
-export const FundamentalsInteractiveLinePartSchema = z.object({
-  text: z.string(),
-  tokenId: z.string().min(1).optional(),
-});
-export type FundamentalsInteractiveLinePart = z.infer<
-  typeof FundamentalsInteractiveLinePartSchema
->;
-
-export const FundamentalsSnippetLanguageSchema = z.enum([
-  "python",
-  "javascript",
-  "rust",
-  "bash",
-  "http",
-]);
-export type FundamentalsSnippetLanguage = z.infer<
-  typeof FundamentalsSnippetLanguageSchema
->;
-
-export const FundamentalsInteractiveSnippetSchema = z.object({
-  language: FundamentalsSnippetLanguageSchema,
-  caption: LocalizedTextSchema,
-  lines: z.array(z.array(FundamentalsInteractiveLinePartSchema).min(1)).min(1),
-});
-export type FundamentalsInteractiveSnippet = z.infer<
-  typeof FundamentalsInteractiveSnippetSchema
->;
-
-export const FundamentalsLanguageExampleSchema = z.object({
-  code: z.string().min(1),
-  note: LocalizedTextSchema,
-  stdin: z.string().optional(),
-});
-export type FundamentalsLanguageExample = z.infer<
-  typeof FundamentalsLanguageExampleSchema
->;
-
-export const FundamentalsPracticalPairSchema = z.object({
-  id: z.string().min(1),
-  label: LocalizedTextSchema,
-  inputTitle: LocalizedTextSchema,
-  inputCode: z.string().min(1),
-  outputTitle: LocalizedTextSchema,
-  outputCode: z.string().min(1),
-  statusBadge: z.string().min(1).optional(),
-  note: LocalizedTextSchema,
-});
-export type FundamentalsPracticalPair = z.infer<
-  typeof FundamentalsPracticalPairSchema
->;
-
-export const FundamentalsComparatorSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("languages"),
-    python: FundamentalsLanguageExampleSchema,
-    javascript: FundamentalsLanguageExampleSchema,
-    rust: FundamentalsLanguageExampleSchema,
-  }),
-  z.object({
-    kind: z.literal("command_response"),
-    title: LocalizedTextSchema,
-    subtitle: LocalizedTextSchema,
-    items: z.array(FundamentalsPracticalPairSchema).min(2),
-  }),
-]);
-export type FundamentalsComparator = z.infer<
-  typeof FundamentalsComparatorSchema
->;
-
-export const FundamentalsSandboxPresetSchema = z.object({
-  code: z.string().min(1),
-  stdin: z.string().default(""),
-});
-export type FundamentalsSandboxPreset = z.infer<
-  typeof FundamentalsSandboxPresetSchema
->;
-
-const ModuleIdSchema = z
-  .string()
-  .min(1)
-  .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-    "Must be lowercase kebab-case (a-z, 0-9, hyphens)",
-  );
-
-const LocalizedParagraphListSchema = z.object({
-  es: z.array(z.string().min(1)).min(2),
-  en: z.array(z.string().min(1)).min(2),
-});
-
-export const FundamentalsModuleSchema = z
-  .object({
-    id: ModuleIdSchema,
-    order: z.number().int().min(1).max(99),
-    estimatedMinutes: z.number().int().min(1).max(60),
-    level: FundamentalsLevelSchema,
-    title: LocalizedTextSchema,
-    subtitle: LocalizedTextSchema,
-    summary: LocalizedTextSchema,
-    plainExplanation: LocalizedParagraphListSchema,
-    keyTakeaways: LocalizedParagraphListSchema,
-    anatomyTokens: z.array(FundamentalsAnatomyTokenSchema).min(3),
-    interactiveSnippet: FundamentalsInteractiveSnippetSchema,
-    comparator: FundamentalsComparatorSchema,
-    sandboxPresets: z
-      .object({
-        python: FundamentalsSandboxPresetSchema,
-        javascript: FundamentalsSandboxPresetSchema,
-      })
-      .optional(),
-  })
-  .superRefine((mod, ctx) => {
-    const seenTokenIds = new Set<string>();
-    mod.anatomyTokens.forEach((token, index) => {
-      if (seenTokenIds.has(token.id)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["anatomyTokens", index, "id"],
-          message: `Duplicate anatomy token id "${token.id}" in module "${mod.id}"`,
-        });
-      }
-      seenTokenIds.add(token.id);
-    });
-
-    mod.interactiveSnippet.lines.forEach((parts, lineIdx) => {
-      parts.forEach((part, partIdx) => {
-        if (part.tokenId && !seenTokenIds.has(part.tokenId)) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["interactiveSnippet", "lines", lineIdx, partIdx, "tokenId"],
-            message: `Unknown tokenId "${part.tokenId}" in module "${mod.id}"`,
-          });
-        }
-      });
-    });
-
-    if (mod.comparator.kind === "languages" && !mod.sandboxPresets) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["sandboxPresets"],
-        message: `Code module "${mod.id}" must provide python and javascript sandboxPresets`,
-      });
-    }
-
-    if (mod.comparator.kind === "command_response") {
-      const seenItemIds = new Set<string>();
-      mod.comparator.items.forEach((item, itemIdx) => {
-        if (seenItemIds.has(item.id)) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["comparator", "items", itemIdx, "id"],
-            message: `Duplicate practical scenario id "${item.id}" in module "${mod.id}"`,
-          });
-        }
-        seenItemIds.add(item.id);
-      });
-    }
-  });
-
-export type FundamentalsModule = z.infer<typeof FundamentalsModuleSchema>;
-
-export const FundamentalsGuideSchema = z
-  .array(FundamentalsModuleSchema)
-  .min(12)
-  .superRefine((modules, ctx) => {
-    const seenIds = new Set<string>();
-    modules.forEach((mod, index) => {
-      if (seenIds.has(mod.id)) {
-        ctx.addIssue({
-          code: "custom",
-          path: [index, "id"],
-          message: `Duplicate fundamentals module id "${mod.id}"`,
-        });
-      }
-      seenIds.add(mod.id);
-    });
-
-    const sortedOrders = modules
-      .map((m, idx) => ({ order: m.order, idx }))
-      .sort((a, b) => a.order - b.order);
-
-    sortedOrders.forEach((entry, expectedIdx) => {
-      const expectedOrder = expectedIdx + 1;
-      if (entry.order !== expectedOrder) {
-        ctx.addIssue({
-          code: "custom",
-          path: [entry.idx, "order"],
-          message: `Expected contiguous order ${expectedOrder}, received ${entry.order}`,
-        });
-      }
-    });
-  });
-
-export type FundamentalsGuide = z.infer<typeof FundamentalsGuideSchema>;
-
-// ---------------------------------------------------------------------------
-// 9 Ordered Bilingual Modules (es / en)
-// ---------------------------------------------------------------------------
-
-const RAW_FUNDAMENTALS_GUIDE = [
+const RAW_CORE_FUNDAMENTALS_MODULES = [
   // 1. Mapa de símbolos y puntuación
   {
     id: "symbols-map",
-    order: 1,
+    order: 5,
+    block: 1,
     estimatedMinutes: 8,
     level: "zero",
     title: {
@@ -571,9 +438,19 @@ if (notas[0] === 8) {
   // 2. Variables y tipos de datos
   {
     id: "variables-types",
-    order: 2,
+    order: 6,
+    block: 1,
     estimatedMinutes: 9,
     level: "zero",
+    relatedModules: [
+      {
+        moduleId: "data-traps-before-coding",
+        reason: {
+          es: "Prueba en vivo por qué \"5\" + \"5\" da \"55\" y cómo evitar trampas de tipos.",
+          en: "Test live why \"5\" + \"5\" gives \"55\" and how to avoid type traps.",
+        },
+      },
+    ],
     title: {
       es: "Variables y tipos de datos",
       en: "Variables and data types",
@@ -798,7 +675,8 @@ console.log("Número Number('10') + 5:", Number("10") + 5);
   // 3. Operadores y expresiones lógicas
   {
     id: "operators-logic",
-    order: 3,
+    order: 7,
+    block: 2,
     estimatedMinutes: 8,
     level: "zero",
     title: {
@@ -1014,7 +892,8 @@ console.log("¿Puede entrar?:", puedeEntrar);
   // 4. Decisiones (if / elif / else)
   {
     id: "decisions-conditionals",
-    order: 4,
+    order: 8,
+    block: 2,
     estimatedMinutes: 8,
     level: "core",
     title: {
@@ -1232,7 +1111,8 @@ for (const puntaje of [95, 82, 48]) {
   // 5. Bucles (for, while, break, continue)
   {
     id: "loops-iteration",
-    order: 5,
+    order: 9,
+    block: 3,
     estimatedMinutes: 10,
     level: "core",
     title: {
@@ -1462,9 +1342,19 @@ while (intentos < 3) {
   // 6. Colecciones (listas [], diccionarios/objetos {} e índices)
   {
     id: "collections-indexing",
-    order: 6,
+    order: 10,
+    block: 3,
     estimatedMinutes: 10,
     level: "core",
+    relatedModules: [
+      {
+        moduleId: "data-traps-before-coding",
+        reason: {
+          es: "Explora con un estante interactivo por qué casi todos los lenguajes cuentan desde 0.",
+          en: "Explore with an interactive shelf why nearly all languages start counting at 0.",
+        },
+      },
+    ],
     title: {
       es: "Colecciones e índices",
       en: "Collections and indexing",
@@ -1659,7 +1549,8 @@ console.log("Nombre:", persona.nombre, "| Ciudad:", persona.ciudad);
   // 7. Funciones, parámetros, return y alcance (scope)
   {
     id: "functions-scope",
-    order: 7,
+    order: 11,
+    block: 4,
     estimatedMinutes: 10,
     level: "core",
     title: {
@@ -1856,9 +1747,19 @@ console.log("Doble del total:", resultado * 2);
   // 8. Cómo leer errores y tracebacks como profesional
   {
     id: "reading-errors-tracebacks",
-    order: 8,
+    order: 12,
+    block: 4,
     estimatedMinutes: 9,
     level: "pro_foundations",
+    relatedModules: [
+      {
+        moduleId: "survival-tech-english-unblock",
+        reason: {
+          es: "Usa el glosario de 40 palabras y aprende qué copiar al pedir ayuda a una IA.",
+          en: "Use the 40-word glossary and learn what to copy safely when asking an AI.",
+        },
+      },
+    ],
     title: {
       es: "Cómo leer errores y tracebacks",
       en: "How to read errors and tracebacks",
@@ -2067,7 +1968,8 @@ try {
   // 9. Cómo funciona un lenguaje por dentro
   {
     id: "how-languages-work",
-    order: 9,
+    order: 13,
+    block: 5,
     estimatedMinutes: 10,
     level: "pro_foundations",
     title: {
@@ -2207,8 +2109,8 @@ print(f"Hola desde stdout, {nombre}")`,
 const entrada = readInput().trim() || "mundo";
 console.log(\`Hola desde stdout, \${entrada}\`);`,
         note: {
-          es: "Los motores modernos de JS compilan justo a tiempo (JIT). En el sandbox de CodeLearn readInput() lee stdin.",
-          en: "Modern JS engines compile just in time (JIT). Inside CodeLearn's sandbox, readInput() reads stdin.",
+          es: "Los motores modernos de JS compilan justo a tiempo (JIT). En el sandbox de Kubo readInput() lee stdin.",
+          en: "Modern JS engines compile just in time (JIT). Inside Kubo's sandbox, readInput() reads stdin.",
         },
       },
       rust: {
@@ -2254,7 +2156,8 @@ console.log("Respondido por stdout: Hola,", nombre);
   // 10. Clases y objetos
   {
     id: "classes-objects",
-    order: 10,
+    order: 14,
+    block: 5,
     estimatedMinutes: 11,
     level: "pro_foundations",
     title: {
@@ -2529,9 +2432,26 @@ console.log(luis.resumen());
   // 11. Uso básico de la terminal y Git
   {
     id: "terminal-and-git",
-    order: 11,
+    order: 15,
+    block: 6,
     estimatedMinutes: 10,
     level: "pro_foundations",
+    relatedModules: [
+      {
+        moduleId: "terminal-without-fear",
+        reason: {
+          es: "¿Primera vez en consola? Empieza por los comandos básicos (cd, dir/ls, Ctrl + C).",
+          en: "First time in a terminal? Start with basic commands (cd, dir/ls, Ctrl + C).",
+        },
+      },
+      {
+        moduleId: "basic-security-backups",
+        reason: {
+          es: "Aprende qué archivos nunca subir con git add y cómo usar .gitignore.",
+          en: "Learn which files never belong in git add and how to use .gitignore.",
+        },
+      },
+    ],
     title: {
       es: "Terminal básica y Git",
       en: "Basic terminal and Git",
@@ -2776,9 +2696,26 @@ Fast-forward
   // 12. Cómo se conectan Frontend, Backend, APIs y bases de datos
   {
     id: "frontend-backend-api-db",
-    order: 12,
+    order: 16,
+    block: 6,
     estimatedMinutes: 12,
     level: "pro_foundations",
+    relatedModules: [
+      {
+        moduleId: "internet-domains-ports-cache",
+        reason: {
+          es: "Repasa IP, dominios DNS, HTTPS y por qué localhost:3000 no abre en tu celular.",
+          en: "Review IPs, DNS domains, HTTPS, and why localhost:3000 fails on your phone.",
+        },
+      },
+      {
+        moduleId: "project-folder-map",
+        reason: {
+          es: "Ve cómo se refleja esta separación en un mapa práctico de carpetas.",
+          en: "See how this separation looks inside a practical folder map.",
+        },
+      },
+    ],
     title: {
       es: "Frontend, Backend, APIs y bases de datos",
       en: "Frontend, Backend, APIs, and databases",
@@ -3054,11 +2991,27 @@ const apiKey = process.env.API_KEY;`,
 // Validated Export & Lookup Helpers
 // ---------------------------------------------------------------------------
 
+const RAW_FUNDAMENTALS_GUIDE = [
+  ...BLOCK_0_MODULES,
+  ...RAW_CORE_FUNDAMENTALS_MODULES,
+  ...BLOCK_7_MODULES,
+] as const;
+
 export const FUNDAMENTALS_GUIDE: readonly FundamentalsModule[] =
   FundamentalsGuideSchema.parse(RAW_FUNDAMENTALS_GUIDE);
 
 export function getAllFundamentalsModules(): readonly FundamentalsModule[] {
   return FUNDAMENTALS_GUIDE;
+}
+
+export function getFundamentalsBlocks(): readonly FundamentalsBlockMeta[] {
+  return FUNDAMENTALS_BLOCKS;
+}
+
+export function getFundamentalsModulesByBlock(
+  blockId: FundamentalsBlockId,
+): readonly FundamentalsModule[] {
+  return FUNDAMENTALS_GUIDE.filter((mod) => mod.block === blockId);
 }
 
 export function getFundamentalsModuleById(

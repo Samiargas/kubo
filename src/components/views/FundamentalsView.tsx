@@ -13,29 +13,41 @@ import {
   Cpu,
   Info,
   Laptop,
+  Link2,
   MousePointerClick,
   Play,
+  Search,
   ShieldCheck,
   Sparkles,
   SquareStack,
   Terminal,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { AppShell, useAppPreferences } from "@/components/shell";
-import type {
-  FundamentalsAnatomyToken,
-  FundamentalsLanguage,
-  FundamentalsLevel,
-  FundamentalsModule,
+import {
+  AppShell,
+  useAppPreferences,
+  useAuthSync,
+} from "@/components/shell";
+import {
+  FUNDAMENTALS_BLOCKS,
+  type FundamentalsAnatomyToken,
+  type FundamentalsBlockId,
+  type FundamentalsLanguage,
+  type FundamentalsLevel,
+  type FundamentalsModule,
+  SURVIVAL_TECH_GLOSSARY,
 } from "@/content/fundamentals-guide";
 import type { Locale } from "@/lib/contracts";
 import {
-  listCompletedFundamentalsIds,
   getProgressRepository,
+  listCompletedFundamentalsIds,
+  setFundamentalsModuleCompleted,
   toggleFundamentalsModuleCompleted,
 } from "@/lib/storage";
+import { FundamentalsInteractiveLab } from "./FundamentalsInteractiveLab";
 
 interface FundamentalsViewProps {
   modules: readonly FundamentalsModule[];
@@ -49,6 +61,11 @@ const COMPARE_LANGUAGES: readonly FundamentalsLanguage[] = [
 
 function getLevelMeta(level: FundamentalsLevel, locale: Locale) {
   switch (level) {
+    case "basic":
+      return {
+        label: locale === "es" ? "Básico" : "Basic",
+        className: "bg-status-success/15 text-status-success-text",
+      };
     case "zero":
       return {
         label: locale === "es" ? "Desde cero" : "From zero",
@@ -63,6 +80,11 @@ function getLevelMeta(level: FundamentalsLevel, locale: Locale) {
       return {
         label: locale === "es" ? "Nivel profesional" : "Pro foundations",
         className: "bg-status-warning/15 text-status-warning-text",
+      };
+    case "practical":
+      return {
+        label: locale === "es" ? "Práctico" : "Practical",
+        className: "bg-accent/15 text-accent-text",
       };
   }
 }
@@ -99,8 +121,37 @@ function getLanguageMeta(lang: FundamentalsLanguage, locale: Locale) {
   }
 }
 
+function matchesSearchQuery(
+  mod: FundamentalsModule,
+  normalizedQuery: string,
+): boolean {
+  if (!normalizedQuery) return true;
+  const blockMeta = FUNDAMENTALS_BLOCKS.find((b) => b.id === mod.block);
+  const parts: string[] = [
+    mod.title.es,
+    mod.title.en,
+    mod.subtitle.es,
+    mod.subtitle.en,
+    mod.summary.es,
+    mod.summary.en,
+    ...mod.keyTakeaways.es,
+    ...mod.keyTakeaways.en,
+    ...mod.anatomyTokens.flatMap((t) => [t.symbol, t.name.es, t.name.en]),
+    blockMeta ? `${blockMeta.shortLabel.es} ${blockMeta.title.es} ${blockMeta.title.en}` : "",
+  ];
+
+  if (mod.interactiveLab === "tech_english_glossary") {
+    for (const term of SURVIVAL_TECH_GLOSSARY) {
+      parts.push(term.term, term.meaning.es, term.meaning.en);
+    }
+  }
+
+  return parts.join(" ").toLowerCase().includes(normalizedQuery);
+}
+
 export function FundamentalsView({ modules }: FundamentalsViewProps) {
   const { preferences } = useAppPreferences();
+  const { syncVersion } = useAuthSync();
   const locale = preferences.locale;
   const searchParams = useSearchParams();
   const requestedModuleId = searchParams.get("module");
@@ -109,6 +160,24 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
     () => new Set(modules.map((m) => m.id)),
     [modules],
   );
+  const modulesById = useMemo(
+    () => new Map(modules.map((m) => [m.id, m])),
+    [modules],
+  );
+
+  // Filters: 3D Block filter + Topic Search
+  const [selectedBlock, setSelectedBlock] = useState<
+    "all" | FundamentalsBlockId
+  >("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  const filteredModules = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return modules.filter((mod) => {
+      if (selectedBlock !== "all" && mod.block !== selectedBlock) return false;
+      return matchesSearchQuery(mod, q);
+    });
+  }, [modules, selectedBlock, searchQuery]);
 
   const initialModuleId = useMemo(() => {
     if (requestedModuleId && validModuleIds.has(requestedModuleId)) {
@@ -123,22 +192,32 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
     moduleId: string;
   } | null>(null);
 
-  const activeModuleId =
+  const requestedOrManualId =
     manualModule &&
     manualModule.forQuery === requestedModuleId &&
     validModuleIds.has(manualModule.moduleId)
       ? manualModule.moduleId
       : initialModuleId;
 
-  const activeIndex = useMemo(() => {
+  const activeModuleId = useMemo(() => {
+    if (filteredModules.some((m) => m.id === requestedOrManualId)) {
+      return requestedOrManualId;
+    }
+    return filteredModules[0]?.id ?? requestedOrManualId;
+  }, [filteredModules, requestedOrManualId]);
+
+  const activeIndexInAll = useMemo(() => {
     const found = modules.findIndex((m) => m.id === activeModuleId);
     return found >= 0 ? found : 0;
   }, [modules, activeModuleId]);
 
-  const activeModule = modules[activeIndex] ?? modules[0];
-  const previousModule = activeIndex > 0 ? modules[activeIndex - 1] ?? null : null;
+  const activeModule = modules[activeIndexInAll] ?? modules[0];
+  const previousModule =
+    activeIndexInAll > 0 ? modules[activeIndexInAll - 1] ?? null : null;
   const nextModule =
-    activeIndex < modules.length - 1 ? modules[activeIndex + 1] ?? null : null;
+    activeIndexInAll < modules.length - 1
+      ? modules[activeIndexInAll + 1] ?? null
+      : null;
 
   // Derived token selection per module
   const [manualToken, setManualToken] = useState<{
@@ -170,7 +249,13 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
     scenarioId: string;
   } | null>(null);
 
-  // IndexedDB completion state
+  // Quick check selection state keyed by moduleId
+  const [quickCheckChoice, setQuickCheckChoice] = useState<{
+    forModuleId: string;
+    optionIndex: number;
+  } | null>(null);
+
+  // IndexedDB completion state (re-hydrates on Supabase cloud sync)
   const [completedIds, setCompletedIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -200,7 +285,17 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
     return () => {
       active = false;
     };
-  }, [validModuleIds]);
+  }, [validModuleIds, syncVersion]);
+
+  const blockProgressStats = useMemo(() => {
+    return FUNDAMENTALS_BLOCKS.map((block) => {
+      const blockModules = modules.filter((m) => m.block === block.id);
+      const done = blockModules.filter((m) => completedIds.has(m.id)).length;
+      const total = blockModules.length;
+      const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+      return { block, total, done, percent };
+    }).filter((entry) => entry.total > 0);
+  }, [modules, completedIds]);
 
   const completedCount = completedIds.size;
   const completionPercent =
@@ -212,8 +307,25 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
     ? completedIds.has(activeModule.id)
     : false;
 
-  const handleSelectModule = (moduleId: string) => {
+  const handleSelectModule = (moduleId: string, clearFilters = false) => {
+    if (clearFilters) {
+      setSelectedBlock("all");
+      setSearchQuery("");
+    }
     setManualModule({ forQuery: requestedModuleId, moduleId });
+  };
+
+  const handleSelectBlockFilter = (blockId: "all" | FundamentalsBlockId) => {
+    setSelectedBlock(blockId);
+    if (blockId !== "all") {
+      const firstInBlock = modules.find((m) => m.block === blockId);
+      if (firstInBlock) {
+        setManualModule({
+          forQuery: requestedModuleId,
+          moduleId: firstInBlock.id,
+        });
+      }
+    }
   };
 
   const handleToggleCompleted = async (moduleId: string) => {
@@ -238,23 +350,49 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
     }
   };
 
+  const handleMarkCompletedExplicit = async (moduleId: string) => {
+    if (savingId === moduleId) return;
+    setSavingId(moduleId);
+    try {
+      const repo = getProgressRepository();
+      await setFundamentalsModuleCompleted(repo, moduleId, true);
+      setCompletedIds((prev) => {
+        const next = new Set(prev);
+        next.add(moduleId);
+        return next;
+      });
+    } catch {
+      // Ignore transient storage errors gracefully
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   if (!activeModule) {
     return null;
   }
 
+  const activeBlockMeta = FUNDAMENTALS_BLOCKS.find(
+    (b) => b.id === activeModule.block,
+  );
   const levelMeta = getLevelMeta(activeModule.level, locale);
   const primarySandboxLang: "python" | "javascript" =
     selectedCompareLang === "javascript" ? "javascript" : "python";
   const secondarySandboxLang: "python" | "javascript" =
     primarySandboxLang === "python" ? "javascript" : "python";
 
+  const activeQuickCheckIndex =
+    quickCheckChoice && quickCheckChoice.forModuleId === activeModule.id
+      ? quickCheckChoice.optionIndex
+      : null;
+
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Header & Progress */}
+        {/* Header & Overall Dynamic Progress */}
         <section
           aria-labelledby="fundamentals-heading"
-          className="rounded-2xl border border-border-subtle bg-bg-surface p-5 shadow-xs sm:p-6"
+          className="studio-card-3d rounded-2xl p-5 sm:p-6"
         >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0 max-w-2xl space-y-2.5">
@@ -262,8 +400,8 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                 <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {locale === "es"
-                    ? `Empieza aquí · ${modules.length} módulos paso a paso`
-                    : `Start here · ${modules.length} step-by-step modules`}
+                    ? `Bloque 0 al Bloque ${blockProgressStats.length - 1} · ${modules.length} módulos`
+                    : `Block 0 to Block ${blockProgressStats.length - 1} · ${modules.length} modules`}
                 </span>
               </div>
 
@@ -278,17 +416,15 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
 
               <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
                 {locale === "es"
-                  ? "Ruta guiada desde cero hasta bases profesionales: símbolos, lógica, errores, clases, terminal/Git y cómo se conectan Frontend, Backend, APIs y bases de datos."
-                  : "A guided path from zero to professional foundations: symbols, logic, errors, classes, terminal/Git, and how Frontend, Backend, APIs, and databases connect."}
+                  ? "Estudio guiado para principiantes totales y bases profesionales: desde rutas, Internet y terminal sin miedo hasta lógica, Git, seguridad, diseño PWA y arquitectura."
+                  : "A guided path for complete beginners through pro foundations: from paths, Internet, and fearless terminal to logic, Git, security, PWA design, and architecture."}
               </p>
             </div>
 
             <div className="w-full shrink-0 rounded-xl border border-border-subtle bg-bg-primary p-4 lg:w-72">
               <div className="flex items-center justify-between gap-2 text-xs font-medium text-text-secondary">
                 <span>
-                  {locale === "es"
-                    ? "Tu progreso local"
-                    : "Your local progress"}
+                  {locale === "es" ? "Tu progreso total" : "Your total progress"}
                 </span>
                 <span className="font-mono font-bold text-text-primary">
                   {loaded
@@ -315,820 +451,1180 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
               </div>
               <p className="mt-2 text-[11px] text-text-secondary">
                 {locale === "es"
-                  ? "Guardado en IndexedDB e incluido en tus respaldos de Progreso."
-                  : "Saved in IndexedDB and included in your Progress backups."}
+                  ? "Guardado en IndexedDB y sincronizado con Supabase al iniciar sesión."
+                  : "Saved in IndexedDB and synced with Supabase when signed in."}
               </p>
             </div>
           </div>
         </section>
 
-        {/* Mobile module selector (compact, zero overflow at 360px) */}
+        {/* Search + 3D Block Filter Pills + Independent Block Progress Bars */}
         <section
           aria-label={
             locale === "es"
-              ? "Selector de módulo"
-              : "Module selector"
+              ? "Filtros por bloque y buscador de temas"
+              : "Block filters and topic search"
           }
-          className="space-y-2 lg:hidden"
+          className="studio-card-3d space-y-4 rounded-2xl p-4 sm:p-5"
         >
-          <label
-            htmlFor="fundamentals-mobile-select"
-            className="block text-xs font-semibold text-text-secondary"
-          >
-            {locale === "es"
-              ? `Módulo ${activeModule.order} de ${modules.length}`
-              : `Module ${activeModule.order} of ${modules.length}`}
-          </label>
-          <select
-            id="fundamentals-mobile-select"
-            value={activeModule.id}
-            onChange={(e) => handleSelectModule(e.target.value)}
-            className="h-11 w-full rounded-xl border border-border-subtle bg-bg-surface px-3 text-sm font-semibold text-text-primary"
-          >
-            {modules.map((mod) => {
-              const done = completedIds.has(mod.id);
-              return (
-                <option key={mod.id} value={mod.id}>
-                  {done ? "✓ " : ""}
-                  {mod.order}. {mod.title[locale]}
-                </option>
-              );
-            })}
-          </select>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <label htmlFor="fundamentals-search" className="sr-only">
+                {locale === "es"
+                  ? "Buscar tema en Fundamentos"
+                  : "Search Fundamentals topics"}
+              </label>
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-secondary"
+                aria-hidden="true"
+              />
+              <input
+                id="fundamentals-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={
+                  locale === "es"
+                    ? "Buscar tema (ej. localhost, .gitignore, Ctrl + C, RAM, glosario, fechas)..."
+                    : "Search topic (e.g. localhost, .gitignore, Ctrl + C, RAM, glossary, dates)..."
+                }
+                className="h-11 w-full rounded-xl border border-border-subtle bg-bg-primary pr-10 pl-9 text-sm text-text-primary placeholder:text-text-secondary/80"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label={locale === "es" ? "Limpiar búsqueda" : "Clear search"}
+                  onClick={() => setSearchQuery("")}
+                  className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <span className="shrink-0 text-xs font-semibold text-text-secondary">
+              {locale === "es"
+                ? `${filteredModules.length} de ${modules.length} módulos`
+                : `${filteredModules.length} of ${modules.length} modules`}
+            </span>
+          </div>
 
+          {/* 3D Tactile Block Filter Pills */}
           <div
-            role="tablist"
+            role="group"
             aria-label={
-              locale === "es"
-                ? "Pasos rápidos de fundamentos"
-                : "Quick fundamentals steps"
+              locale === "es" ? "Filtrar por bloque" : "Filter by block"
             }
-            className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"
+            className="no-scrollbar flex gap-2 overflow-x-auto pb-1"
           >
-            {modules.map((mod) => {
-              const isSelected = mod.id === activeModule.id;
-              const isDone = completedIds.has(mod.id);
+            <button
+              type="button"
+              aria-pressed={selectedBlock === "all"}
+              onClick={() => handleSelectBlockFilter("all")}
+              className="studio-pill-3d inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold"
+            >
+              <span>{locale === "es" ? "Todos" : "All"}</span>
+              <span className="rounded-full bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-primary">
+                {completedCount}/{modules.length}
+              </span>
+            </button>
+
+            {blockProgressStats.map(({ block, done, total }) => {
+              const isSelected = selectedBlock === block.id;
               return (
                 <button
-                  key={mod.id}
+                  key={block.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => handleSelectModule(mod.id)}
-                  className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border px-2 font-mono text-xs font-bold transition-colors ${
+                  aria-pressed={isSelected}
+                  onClick={() => handleSelectBlockFilter(block.id)}
+                  className="studio-pill-3d inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
+                >
+                  <span>{block.shortLabel[locale]}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                      isSelected
+                        ? "bg-white/20 text-accent-foreground"
+                        : done === total && total > 0
+                          ? "bg-status-success/15 text-status-success-text"
+                          : "bg-bg-elevated text-text-secondary"
+                    }`}
+                  >
+                    {done}/{total}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Independent progress bars per block */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {blockProgressStats.map(({ block, done, total, percent }) => {
+              const isSelected = selectedBlock === block.id;
+              return (
+                <button
+                  key={block.id}
+                  type="button"
+                  onClick={() => handleSelectBlockFilter(block.id)}
+                  className={`rounded-xl border p-2.5 text-left transition-colors ${
                     isSelected
-                      ? "border-accent bg-accent-solid text-accent-foreground"
-                      : isDone
-                        ? "border-status-success/40 bg-status-success/15 text-status-success-text"
-                        : "border-border-subtle bg-bg-surface text-text-secondary"
+                      ? "border-accent bg-accent/10"
+                      : "border-border-subtle bg-bg-primary hover:border-accent/50"
                   }`}
                 >
-                  {isDone ? "✓" : mod.order}
+                  <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
+                    <span className="truncate text-accent-text">
+                      {block.shortLabel[locale]}
+                    </span>
+                    <span className="font-mono text-text-primary">
+                      {loaded ? `${done}/${total}` : `—/${total}`}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] font-semibold text-text-primary">
+                    {block.title[locale]}
+                  </p>
+                  <div
+                    role="progressbar"
+                    aria-valuenow={percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${block.shortLabel[locale]}: ${percent}%`}
+                    className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-elevated"
+                  >
+                    <div
+                      style={{ width: `${percent}%` }}
+                      className="h-full rounded-full bg-status-success transition-all duration-300"
+                    />
+                  </div>
                 </button>
               );
             })}
           </div>
         </section>
 
-        {/* Main layout: sidebar stepper on desktop + active module content */}
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Desktop 9-module stepper */}
-          <aside className="hidden lg:col-span-4 lg:block">
-            <nav
-              aria-label={
-                locale === "es"
-                  ? "Módulos de fundamentos"
-                  : "Fundamentals modules"
-              }
-              className="sticky top-20 rounded-2xl border border-border-subtle bg-bg-surface p-3"
+        {/* Empty search state */}
+        {filteredModules.length === 0 ? (
+          <div className="studio-card-3d rounded-2xl p-8 text-center">
+            <p className="text-sm font-bold text-text-primary">
+              {locale === "es"
+                ? "No encontramos módulos que coincidan con tu búsqueda."
+                : "No modules match your search filter."}
+            </p>
+            <p className="mt-1 text-xs text-text-secondary">
+              {locale === "es"
+                ? "Prueba con otra palabra clave o limpia los filtros de bloque."
+                : "Try another keyword or clear your block filters."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedBlock("all");
+                setSearchQuery("");
+              }}
+              className="studio-btn-3d mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
-              <ol className="space-y-1">
-                {modules.map((mod) => {
-                  const isActive = mod.id === activeModule.id;
-                  const isDone = completedIds.has(mod.id);
-                  const modLevel = getLevelMeta(mod.level, locale);
+              {locale === "es" ? "Ver todos los módulos" : "Show all modules"}
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Mobile module selector (compact, zero overflow at 360px) */}
+            <section
+              aria-label={
+                locale === "es" ? "Selector de módulo" : "Module selector"
+              }
+              className="space-y-2 lg:hidden"
+            >
+              <label
+                htmlFor="fundamentals-mobile-select"
+                className="block text-xs font-semibold text-text-secondary"
+              >
+                {locale === "es"
+                  ? `Módulo ${activeModule.order} de ${modules.length} · Bloque ${activeModule.block}`
+                  : `Module ${activeModule.order} of ${modules.length} · Block ${activeModule.block}`}
+              </label>
+              <select
+                id="fundamentals-mobile-select"
+                value={activeModule.id}
+                onChange={(e) => handleSelectModule(e.target.value)}
+                className="h-11 w-full rounded-xl border border-border-subtle bg-bg-surface px-3 text-sm font-semibold text-text-primary"
+              >
+                {filteredModules.map((mod) => {
+                  const done = completedIds.has(mod.id);
                   return (
-                    <li key={mod.id}>
-                      <button
-                        type="button"
-                        aria-current={isActive ? "step" : undefined}
-                        onClick={() => handleSelectModule(mod.id)}
-                        className={`flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                          isActive
-                            ? "border-accent/50 bg-accent/10 text-text-primary"
-                            : "border-transparent text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
-                        }`}
-                      >
-                        <span
-                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                            isDone
-                              ? "bg-status-success/15 text-status-success-text"
-                              : isActive
-                                ? "bg-accent-solid text-accent-foreground"
-                                : "bg-bg-elevated text-text-secondary"
-                          }`}
-                        >
-                          {isDone ? (
-                            <CheckCircle2
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            mod.order
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className={`block text-xs font-semibold leading-snug ${
-                              isActive
-                                ? "text-accent-text"
-                                : "text-text-primary"
-                            }`}
-                          >
-                            {mod.title[locale]}
-                          </span>
-                          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
-                            <span
-                              className={`rounded-full px-1.5 py-0.5 font-semibold ${modLevel.className}`}
-                            >
-                              {modLevel.label}
-                            </span>
-                            <span className="text-text-secondary">
-                              {mod.estimatedMinutes} min
-                            </span>
-                          </span>
-                        </span>
-                      </button>
-                    </li>
+                    <option key={mod.id} value={mod.id}>
+                      {done ? "✓ " : ""}
+                      [B{mod.block}] {mod.order}. {mod.title[locale]}
+                    </option>
                   );
                 })}
-              </ol>
-            </nav>
-          </aside>
+              </select>
 
-          {/* Active module detail */}
-          <article className="min-w-0 space-y-6 lg:col-span-8">
-            {/* Module header & mark-complete CTA */}
-            <section className="rounded-2xl border border-border-subtle bg-bg-surface p-5 sm:p-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-bg-elevated px-2.5 py-0.5 font-mono text-[11px] font-bold text-text-primary">
-                  {locale === "es"
-                    ? `Módulo ${activeModule.order}/${modules.length}`
-                    : `Module ${activeModule.order}/${modules.length}`}
-                </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${levelMeta.className}`}
-                >
-                  {levelMeta.label}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-secondary">
-                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  {activeModule.estimatedMinutes} min
-                </span>
-              </div>
-
-              <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-1.5">
-                  <h2 className="text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
-                    {activeModule.order}. {activeModule.title[locale]}
-                  </h2>
-                  <p className="text-sm font-medium text-text-secondary">
-                    {activeModule.subtitle[locale]}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={savingId === activeModule.id}
-                  aria-pressed={isActiveCompleted}
-                  onClick={() => void handleToggleCompleted(activeModule.id)}
-                  className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors sm:w-auto sm:text-sm ${
-                    isActiveCompleted
-                      ? "border-status-success/40 bg-status-success/15 text-status-success-text hover:bg-status-success/20"
-                      : "border-accent bg-accent-solid text-accent-foreground hover:opacity-95"
-                  }`}
-                >
-                  {isActiveCompleted ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Circle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>
-                    {isActiveCompleted
-                      ? locale === "es"
-                        ? "Completado"
-                        : "Completed"
-                      : locale === "es"
-                        ? "Marcar como completado"
-                        : "Mark as completed"}
-                  </span>
-                </button>
-              </div>
-
-              {/* Plain explanation */}
-              <div className="mt-5 space-y-3 text-sm leading-relaxed text-text-primary sm:text-base">
-                {activeModule.plainExplanation[locale].map((paragraph, idx) => (
-                  <p key={idx}>{paragraph}</p>
-                ))}
-              </div>
-
-              {/* Key takeaways */}
-              <div className="mt-5 rounded-xl border border-border-subtle bg-bg-primary p-4">
-                <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-accent-text">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    {locale === "es" ? "Ideas clave" : "Key takeaways"}
-                  </span>
-                </h3>
-                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-text-primary sm:text-sm">
-                  {activeModule.keyTakeaways[locale].map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-
-            {/* Interactive Symbol / Anatomy Inspector */}
-            <section
-              aria-labelledby="inspector-heading"
-              className="space-y-4 rounded-2xl border border-border-subtle bg-bg-surface p-5 sm:p-6"
-            >
-              <div className="space-y-1">
-                <h3
-                  id="inspector-heading"
-                  className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
-                >
-                  <MousePointerClick
-                    className="h-4 w-4 shrink-0 text-accent-text"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {locale === "es"
-                      ? "Inspector interactivo de símbolos"
-                      : "Interactive symbol inspector"}
-                  </span>
-                </h3>
-                <p className="text-xs text-text-secondary sm:text-sm">
-                  {activeModule.interactiveSnippet.caption[locale]}
-                </p>
-              </div>
-
-              {/* Clickable annotated code block */}
-              <div className="overflow-x-auto rounded-xl border border-border-subtle bg-bg-primary p-4">
-                <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-text-secondary">
-                  <span className="font-mono uppercase">
-                    {activeModule.interactiveSnippet.language}
-                  </span>
-                  <span>
-                    {locale === "es"
-                      ? "Toca un símbolo resaltado"
-                      : "Tap a highlighted symbol"}
-                  </span>
-                </div>
-                <pre
-                  style={{ fontSize: "var(--code-font-size)" }}
-                  className="font-mono leading-7 text-text-primary"
-                >
-                  {activeModule.interactiveSnippet.lines.map((parts, lineIdx) => (
-                    <div key={lineIdx} className="whitespace-pre">
-                      {parts.map((part, partIdx) => {
-                        if (!part.tokenId) {
-                          return <span key={partIdx}>{part.text}</span>;
-                        }
-                        const isSelected = activeToken?.id === part.tokenId;
-                        const labelText =
-                          part.text.trim().length > 0
-                            ? part.text
-                            : locale === "es"
-                              ? "sangría"
-                              : "indent";
-                        return (
-                          <button
-                            key={partIdx}
-                            type="button"
-                            aria-pressed={isSelected}
-                            aria-label={`${locale === "es" ? "Inspeccionar" : "Inspect"} ${labelText}`}
-                            onClick={() =>
-                              setManualToken({
-                                forModuleId: activeModule.id,
-                                tokenId: part.tokenId ?? "",
-                              })
-                            }
-                            className={`inline cursor-pointer rounded px-1 py-0.5 font-mono transition-colors ${
-                              isSelected
-                                ? "bg-accent-solid font-bold text-accent-foreground ring-2 ring-accent/40"
-                                : "border border-accent/40 bg-accent/12 font-semibold text-accent-text hover:bg-accent/20"
-                            }`}
-                          >
-                            {part.text}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </pre>
-              </div>
-
-              {/* Easy-to-tap chips strip for every token in the module */}
               <div
-                role="group"
+                role="tablist"
                 aria-label={
                   locale === "es"
-                    ? "Lista de símbolos del módulo"
-                    : "Module symbol list"
+                    ? "Pasos rápidos de fundamentos"
+                    : "Quick fundamentals steps"
                 }
-                className="flex flex-wrap gap-1.5"
+                className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"
               >
-                {activeModule.anatomyTokens.map((token) => {
-                  const isSelected = activeToken?.id === token.id;
+                {filteredModules.map((mod) => {
+                  const isSelected = mod.id === activeModule.id;
+                  const isDone = completedIds.has(mod.id);
                   return (
                     <button
-                      key={token.id}
+                      key={mod.id}
                       type="button"
-                      aria-pressed={isSelected}
-                      onClick={() =>
-                        setManualToken({
-                          forModuleId: activeModule.id,
-                          tokenId: token.id,
-                        })
-                      }
-                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => handleSelectModule(mod.id)}
+                      className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border px-2 font-mono text-xs font-bold transition-colors ${
                         isSelected
                           ? "border-accent bg-accent-solid text-accent-foreground"
-                          : "border-border-subtle bg-bg-primary text-text-primary hover:border-accent/60 hover:text-accent-text"
+                          : isDone
+                            ? "border-status-success/40 bg-status-success/15 text-status-success-text"
+                            : "border-border-subtle bg-bg-surface text-text-secondary"
                       }`}
                     >
-                      <span>{token.symbol}</span>
+                      {isDone ? "✓" : mod.order}
                     </button>
                   );
                 })}
               </div>
+            </section>
 
-              {/* Live inspector detail card */}
-              {activeToken && (
-                <div
-                  aria-live="polite"
-                  className="space-y-3 rounded-xl border border-accent/35 bg-accent/5 p-4"
+            {/* Main layout: sidebar stepper on desktop + active module content */}
+            <div className="grid gap-6 lg:grid-cols-12">
+              <aside className="hidden lg:col-span-4 lg:block">
+                <nav
+                  aria-label={
+                    locale === "es"
+                      ? "Módulos de fundamentos"
+                      : "Fundamentals modules"
+                  }
+                  className="studio-card-3d sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl p-3"
                 >
+                  <ol className="space-y-1">
+                    {filteredModules.map((mod, idx) => {
+                      const prevMod = idx > 0 ? filteredModules[idx - 1] : null;
+                      const showBlockDivider =
+                        !prevMod || prevMod.block !== mod.block;
+                      const bMeta = FUNDAMENTALS_BLOCKS.find(
+                        (b) => b.id === mod.block,
+                      );
+                      const isActive = mod.id === activeModule.id;
+                      const isDone = completedIds.has(mod.id);
+                      const modLevel = getLevelMeta(mod.level, locale);
+
+                      return (
+                        <li key={mod.id}>
+                          {showBlockDivider && bMeta && (
+                            <p className="mt-2 mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-accent-text first:mt-0">
+                              {bMeta.shortLabel[locale]} · {bMeta.title[locale]}
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            aria-current={isActive ? "step" : undefined}
+                            onClick={() => handleSelectModule(mod.id)}
+                            className={`flex w-full items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
+                              isActive
+                                ? "border-accent/50 bg-accent/10 text-text-primary"
+                                : "border-transparent text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
+                            }`}
+                          >
+                            <span
+                              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                isDone
+                                  ? "bg-status-success/15 text-status-success-text"
+                                  : isActive
+                                    ? "bg-accent-solid text-accent-foreground"
+                                    : "bg-bg-elevated text-text-secondary"
+                              }`}
+                            >
+                              {isDone ? (
+                                <CheckCircle2
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                mod.order
+                              )}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={`block text-xs font-semibold leading-snug ${
+                                  isActive
+                                    ? "text-accent-text"
+                                    : "text-text-primary"
+                                }`}
+                              >
+                                {mod.title[locale]}
+                              </span>
+                              <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 font-semibold ${modLevel.className}`}
+                                >
+                                  {modLevel.label}
+                                </span>
+                                <span className="text-text-secondary">
+                                  {mod.estimatedMinutes} min
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </nav>
+              </aside>
+
+              {/* Active module detail */}
+              <article className="min-w-0 space-y-6 lg:col-span-8">
+                {/* Module header & mark-complete CTA */}
+                <section className="studio-card-3d rounded-2xl p-5 sm:p-6">
                   <div className="flex flex-wrap items-center gap-2">
-                    <code className="rounded-lg bg-accent-solid px-2.5 py-1 font-mono text-xs font-bold text-accent-foreground">
-                      {activeToken.symbol}
-                    </code>
-                    <h4 className="text-sm font-bold text-text-primary sm:text-base">
-                      {activeToken.name[locale]}
-                    </h4>
+                    {activeBlockMeta && (
+                      <span className="rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent-text">
+                        {activeBlockMeta.shortLabel[locale]}
+                      </span>
+                    )}
+                    <span className="rounded-full bg-bg-elevated px-2.5 py-0.5 font-mono text-[11px] font-bold text-text-primary">
+                      {locale === "es"
+                        ? `Módulo ${activeModule.order}/${modules.length}`
+                        : `Module ${activeModule.order}/${modules.length}`}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${levelMeta.className}`}
+                    >
+                      {levelMeta.label}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-secondary">
+                      <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {activeModule.estimatedMinutes} min
+                    </span>
                   </div>
 
-                  <p className="text-xs leading-relaxed text-text-primary sm:text-sm">
-                    <span className="font-semibold">
-                      {locale === "es" ? "Para qué sirve: " : "What it does: "}
-                    </span>
-                    {activeToken.purpose[locale]}
-                  </p>
+                  <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 space-y-1.5">
+                      <h2 className="text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
+                        {activeModule.order}. {activeModule.title[locale]}
+                      </h2>
+                      <p className="text-sm font-medium text-text-secondary">
+                        {activeModule.subtitle[locale]}
+                      </p>
+                    </div>
 
-                  <div>
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
-                      {locale === "es" ? "Ejemplo corto" : "Short example"}
+                    <button
+                      type="button"
+                      disabled={savingId === activeModule.id}
+                      aria-pressed={isActiveCompleted}
+                      onClick={() => void handleToggleCompleted(activeModule.id)}
+                      className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold sm:w-auto sm:text-sm ${
+                        isActiveCompleted
+                          ? "border border-status-success/40 bg-status-success/15 text-status-success-text hover:bg-status-success/20"
+                          : "studio-btn-3d"
+                      }`}
+                    >
+                      {isActiveCompleted ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Circle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isActiveCompleted
+                          ? locale === "es"
+                            ? "Completado"
+                            : "Completed"
+                          : locale === "es"
+                            ? "Marcar como completado"
+                            : "Mark as completed"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Plain explanation */}
+                  <div className="mt-5 space-y-3 text-sm leading-relaxed text-text-primary sm:text-base">
+                    {activeModule.plainExplanation[locale].map(
+                      (paragraph, idx) => (
+                        <p key={idx}>{paragraph}</p>
+                      ),
+                    )}
+                  </div>
+
+                  {/* Key takeaways */}
+                  <div className="mt-5 rounded-xl border border-border-subtle bg-bg-primary p-4">
+                    <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-accent-text">
+                      <Sparkles
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {locale === "es" ? "Ideas clave" : "Key takeaways"}
+                      </span>
+                    </h3>
+                    <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-text-primary sm:text-sm">
+                      {activeModule.keyTakeaways[locale].map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Related module cross-links (avoid duplication & guide progression) */}
+                  {activeModule.relatedModules &&
+                    activeModule.relatedModules.length > 0 && (
+                      <div className="mt-4 space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3.5">
+                        <p className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-text">
+                          <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            {locale === "es"
+                              ? "Módulos conectados"
+                              : "Connected modules"}
+                          </span>
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {activeModule.relatedModules.map((rel) => {
+                            const target = modulesById.get(rel.moduleId);
+                            if (!target) return null;
+                            return (
+                              <button
+                                key={rel.moduleId}
+                                type="button"
+                                onClick={() => handleSelectModule(target.id, true)}
+                                className="studio-pill-3d flex max-w-full flex-col items-start rounded-xl px-3 py-2 text-left"
+                              >
+                                <span className="text-xs font-bold text-accent-text">
+                                  Bloque {target.block} · {target.order}.{" "}
+                                  {target.title[locale]}
+                                </span>
+                                <span className="mt-0.5 text-[11px] font-normal text-text-secondary">
+                                  {rel.reason[locale]}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                </section>
+
+                {/* Dedicated Interactive Lab (Bloque 0 & Bloque 7) */}
+                {activeModule.interactiveLab && (
+                  <FundamentalsInteractiveLab
+                    kind={activeModule.interactiveLab}
+                    locale={locale}
+                  />
+                )}
+
+                {/* Interactive Symbol / Anatomy Inspector */}
+                <section
+                  aria-labelledby="inspector-heading"
+                  className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+                >
+                  <div className="space-y-1">
+                    <h3
+                      id="inspector-heading"
+                      className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+                    >
+                      <MousePointerClick
+                        className="h-4 w-4 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {locale === "es"
+                          ? "Inspector interactivo de piezas clave"
+                          : "Interactive anatomy inspector"}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-text-secondary sm:text-sm">
+                      {activeModule.interactiveSnippet.caption[locale]}
                     </p>
-                    <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface px-3 py-2 font-mono text-xs text-text-primary">
-                      <code>{activeToken.shortExample}</code>
+                  </div>
+
+                  {/* Clickable annotated code block */}
+                  <div className="overflow-x-auto rounded-xl border border-border-subtle bg-bg-primary p-4">
+                    <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-text-secondary">
+                      <span className="font-mono uppercase">
+                        {activeModule.interactiveSnippet.language}
+                      </span>
+                      <span>
+                        {locale === "es"
+                          ? "Toca una pieza resaltada"
+                          : "Tap a highlighted token"}
+                      </span>
+                    </div>
+                    <pre
+                      style={{ fontSize: "var(--code-font-size)" }}
+                      className="font-mono leading-7 text-text-primary"
+                    >
+                      {activeModule.interactiveSnippet.lines.map(
+                        (parts, lineIdx) => (
+                          <div key={lineIdx} className="whitespace-pre">
+                            {parts.map((part, partIdx) => {
+                              if (!part.tokenId) {
+                                return <span key={partIdx}>{part.text}</span>;
+                              }
+                              const isSelected = activeToken?.id === part.tokenId;
+                              const labelText =
+                                part.text.trim().length > 0
+                                  ? part.text
+                                  : locale === "es"
+                                    ? "sangría"
+                                    : "indent";
+                              return (
+                                <button
+                                  key={partIdx}
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  aria-label={`${locale === "es" ? "Inspeccionar" : "Inspect"} ${labelText}`}
+                                  onClick={() =>
+                                    setManualToken({
+                                      forModuleId: activeModule.id,
+                                      tokenId: part.tokenId ?? "",
+                                    })
+                                  }
+                                  className={`inline cursor-pointer rounded px-1 py-0.5 font-mono transition-colors ${
+                                    isSelected
+                                      ? "bg-accent-solid font-bold text-accent-foreground ring-2 ring-accent/40"
+                                      : "border border-accent/40 bg-accent/12 font-semibold text-accent-text hover:bg-accent/20"
+                                  }`}
+                                >
+                                  {part.text}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ),
+                      )}
                     </pre>
                   </div>
 
-                  <div className="flex items-start gap-2 rounded-lg border border-status-warning/35 bg-status-warning/10 p-3 text-xs text-text-primary">
-                    <AlertTriangle
-                      className="mt-0.5 h-4 w-4 shrink-0 text-status-warning-text"
-                      aria-hidden="true"
-                    />
-                    <p className="leading-relaxed">
-                      <span className="font-semibold text-status-warning-text">
-                        {locale === "es"
-                          ? "Error más común: "
-                          : "Common mistake: "}
-                      </span>
-                      {activeToken.commonMistake[locale]}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Comparator: Python/JS/Rust (modules 1-10) OR Command/Request vs Expected Response (modules 11-12) */}
-            {activeModule.comparator.kind === "languages" ? (
-              (() => {
-                const langComparator = activeModule.comparator;
-                return (
-              <section
-                aria-labelledby="comparator-heading"
-                className="space-y-4 rounded-2xl border border-border-subtle bg-bg-surface p-5 sm:p-6"
-              >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3
-                      id="comparator-heading"
-                      className="text-base font-bold text-text-primary sm:text-lg"
-                    >
-                      {locale === "es"
-                        ? "Comparador multi-lenguaje"
-                        : "Multi-language comparator"}
-                    </h3>
-                    <p className="text-xs text-text-secondary">
-                      {locale === "es"
-                        ? "El mismo concepto escrito en Python, JavaScript y Rust."
-                        : "The same concept written in Python, JavaScript, and Rust."}
-                    </p>
-                  </div>
-
-                  {/* Tabs vs Side-by-side toggle */}
+                  {/* Easy-to-tap chips strip for every token in the module */}
                   <div
                     role="group"
                     aria-label={
                       locale === "es"
-                        ? "Modo de comparación"
-                        : "Comparison layout"
+                        ? "Lista de piezas del módulo"
+                        : "Module token list"
                     }
-                    className="inline-flex shrink-0 rounded-xl border border-border-subtle bg-bg-primary p-1"
+                    className="flex flex-wrap gap-1.5"
                   >
-                    <button
-                      type="button"
-                      aria-pressed={compareMode === "tabs"}
-                      onClick={() => setCompareMode("tabs")}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        compareMode === "tabs"
-                          ? "bg-accent-solid text-accent-foreground"
-                          : "text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      <SquareStack className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{locale === "es" ? "Pestañas" : "Tabs"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={compareMode === "side_by_side"}
-                      onClick={() => setCompareMode("side_by_side")}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        compareMode === "side_by_side"
-                          ? "bg-accent-solid text-accent-foreground"
-                          : "text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{locale === "es" ? "Paralelo" : "Side-by-side"}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {compareMode === "tabs" ? (
-                  <div className="space-y-3">
-                    <div
-                      role="tablist"
-                      aria-label={
-                        locale === "es"
-                          ? "Lenguajes a comparar"
-                          : "Languages to compare"
-                      }
-                      className="grid grid-cols-3 gap-2"
-                    >
-                      {COMPARE_LANGUAGES.map((lang) => {
-                        const meta = getLanguageMeta(lang, locale);
-                        const isSelected = selectedCompareLang === lang;
-                        return (
-                          <button
-                            key={lang}
-                            type="button"
-                            role="tab"
-                            aria-selected={isSelected}
-                            onClick={() => setSelectedCompareLang(lang)}
-                            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-colors sm:text-sm ${
-                              isSelected
-                                ? "border-accent bg-accent/12 text-accent-text"
-                                : "border-border-subtle bg-bg-primary text-text-secondary hover:border-accent/50 hover:text-text-primary"
-                            }`}
-                          >
-                            <meta.Icon
-                              className="h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{meta.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {(() => {
-                      const meta = getLanguageMeta(selectedCompareLang, locale);
-                      const example = langComparator[selectedCompareLang];
+                    {activeModule.anatomyTokens.map((token) => {
+                      const isSelected = activeToken?.id === token.id;
                       return (
-                        <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-primary p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-text-primary">
-                              {meta.name}
-                            </span>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
-                            >
-                              <meta.Icon
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>{meta.statusLabel}</span>
-                            </span>
-                          </div>
-                          <pre
-                            style={{ fontSize: "var(--code-font-size)" }}
-                            className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-3 font-mono leading-relaxed text-text-primary"
-                          >
-                            <code>{example.code}</code>
-                          </pre>
-                          <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
-                            {example.note[locale]}
-                          </p>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-3">
-                    {COMPARE_LANGUAGES.map((lang) => {
-                      const meta = getLanguageMeta(lang, locale);
-                      const example = langComparator[lang];
-                      return (
-                        <div
-                          key={lang}
-                          className="flex min-w-0 flex-col rounded-xl border border-border-subtle bg-bg-primary p-3.5"
+                        <button
+                          key={token.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            setManualToken({
+                              forModuleId: activeModule.id,
+                              tokenId: token.id,
+                            })
+                          }
+                          className="studio-pill-3d inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-semibold"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="text-sm font-bold text-text-primary">
-                              {meta.name}
-                            </span>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
-                            >
-                              <meta.Icon
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>{meta.statusCode}</span>
-                            </span>
-                          </div>
-                          <pre className="mt-2.5 flex-1 overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-2.5 font-mono text-[11px] leading-relaxed text-text-primary">
-                            <code>{example.code}</code>
-                          </pre>
-                          <p className="mt-2.5 text-[11px] leading-relaxed text-text-secondary">
-                            {example.note[locale]}
-                          </p>
-                        </div>
+                          <span>{token.symbol}</span>
+                        </button>
                       );
                     })}
                   </div>
-                )}
 
-                {/* Direct Sandbox Connection (code modules with presets) */}
-                {activeModule.sandboxPresets && (
-                  <div className="space-y-3 rounded-xl border border-accent/30 bg-accent/5 p-4">
-                    <div className="space-y-1">
-                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-text">
-                        <ShieldCheck
-                          className="h-3.5 w-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>
+                  {/* Live inspector detail card */}
+                  {activeToken && (
+                    <div
+                      aria-live="polite"
+                      className="space-y-3 rounded-xl border border-accent/35 bg-accent/5 p-4"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <code className="rounded-lg bg-accent-solid px-2.5 py-1 font-mono text-xs font-bold text-accent-foreground">
+                          {activeToken.symbol}
+                        </code>
+                        <h4 className="text-sm font-bold text-text-primary sm:text-base">
+                          {activeToken.name[locale]}
+                        </h4>
+                      </div>
+
+                      <p className="text-xs leading-relaxed text-text-primary sm:text-sm">
+                        <span className="font-semibold">
                           {locale === "es"
-                            ? "Tus borradores del sandbox no se sobrescriben"
-                            : "Your saved sandbox drafts stay untouched"}
+                            ? "Para qué sirve: "
+                            : "What it does: "}
                         </span>
+                        {activeToken.purpose[locale]}
                       </p>
-                      {selectedCompareLang === "rust" &&
-                        compareMode === "tabs" && (
-                          <p className="text-xs text-text-secondary">
-                            {locale === "es"
-                              ? "Rust usa un sandbox remoto (server_sandbox). Puedes probar este mismo ejemplo ahora mismo en Python o JavaScript dentro de tu navegador."
-                              : "Rust uses a remote sandbox (server_sandbox). You can run this same concept right now in Python or JavaScript inside your browser."}
-                          </p>
-                        )}
-                    </div>
 
-                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                      <Link
-                        href={`/practice?lang=${primarySandboxLang}&preset=${activeModule.id}`}
-                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2.5 text-sm font-semibold text-accent-foreground shadow-xs transition-opacity hover:opacity-95 sm:w-auto"
-                      >
-                        <Play
-                          className="h-4 w-4 shrink-0 fill-current"
+                      <div>
+                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                          {locale === "es" ? "Ejemplo corto" : "Short example"}
+                        </p>
+                        <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface px-3 py-2 font-mono text-xs text-text-primary">
+                          <code>{activeToken.shortExample}</code>
+                        </pre>
+                      </div>
+
+                      <div className="flex items-start gap-2 rounded-lg border border-status-warning/35 bg-status-warning/10 p-3 text-xs text-text-primary">
+                        <AlertTriangle
+                          className="mt-0.5 h-4 w-4 shrink-0 text-status-warning-text"
                           aria-hidden="true"
                         />
-                        <span>
-                          {locale === "es"
-                            ? `Probar este ejemplo (${primarySandboxLang === "python" ? "Python" : "JavaScript"})`
-                            : `Try this example (${primarySandboxLang === "python" ? "Python" : "JavaScript"})`}
-                        </span>
-                      </Link>
-
-                      <Link
-                        href={`/practice?lang=${secondarySandboxLang}&preset=${activeModule.id}`}
-                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent-text sm:w-auto"
-                      >
-                        <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          {locale === "es"
-                            ? `Probar en ${secondarySandboxLang === "python" ? "Python" : "JavaScript"}`
-                            : `Try in ${secondarySandboxLang === "python" ? "Python" : "JavaScript"}`}
-                        </span>
-                      </Link>
+                        <p className="leading-relaxed">
+                          <span className="font-semibold text-status-warning-text">
+                            {locale === "es"
+                              ? "Error más común: "
+                              : "Common mistake: "}
+                          </span>
+                          {activeToken.commonMistake[locale]}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </section>
-                );
-              })()
-            ) : (
-              (() => {
-                const practical = activeModule.comparator;
-                const activeScenario =
-                  (manualScenario &&
-                  manualScenario.forModuleId === activeModule.id
-                    ? practical.items.find(
-                        (item) => item.id === manualScenario.scenarioId,
-                      )
-                    : undefined) ?? practical.items[0];
-                if (!activeScenario) return null;
+                  )}
+                </section>
 
-                return (
+                {/* Comparator: Python/JS/Rust OR Command/Request vs Expected Response */}
+                {activeModule.comparator.kind === "languages" ? (
+                  (() => {
+                    const langComparator = activeModule.comparator;
+                    return (
+                      <section
+                        aria-labelledby="comparator-heading"
+                        className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <h3
+                              id="comparator-heading"
+                              className="text-base font-bold text-text-primary sm:text-lg"
+                            >
+                              {locale === "es"
+                                ? "Comparador multi-lenguaje"
+                                : "Multi-language comparator"}
+                            </h3>
+                            <p className="text-xs text-text-secondary">
+                              {locale === "es"
+                                ? "El mismo concepto escrito en Python, JavaScript y Rust."
+                                : "The same concept written in Python, JavaScript, and Rust."}
+                            </p>
+                          </div>
+
+                          <div
+                            role="group"
+                            aria-label={
+                              locale === "es"
+                                ? "Modo de comparación"
+                                : "Comparison layout"
+                            }
+                            className="inline-flex shrink-0 rounded-xl border border-border-subtle bg-bg-primary p-1"
+                          >
+                            <button
+                              type="button"
+                              aria-pressed={compareMode === "tabs"}
+                              onClick={() => setCompareMode("tabs")}
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                compareMode === "tabs"
+                                  ? "bg-accent-solid text-accent-foreground"
+                                  : "text-text-secondary hover:text-text-primary"
+                              }`}
+                            >
+                              <SquareStack
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {locale === "es" ? "Pestañas" : "Tabs"}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={compareMode === "side_by_side"}
+                              onClick={() => setCompareMode("side_by_side")}
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                compareMode === "side_by_side"
+                                  ? "bg-accent-solid text-accent-foreground"
+                                  : "text-text-secondary hover:text-text-primary"
+                              }`}
+                            >
+                              <Columns2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {locale === "es" ? "Paralelo" : "Side-by-side"}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {compareMode === "tabs" ? (
+                          <div className="space-y-3">
+                            <div
+                              role="tablist"
+                              aria-label={
+                                locale === "es"
+                                  ? "Lenguajes a comparar"
+                                  : "Languages to compare"
+                              }
+                              className="grid grid-cols-3 gap-2"
+                            >
+                              {COMPARE_LANGUAGES.map((lang) => {
+                                const meta = getLanguageMeta(lang, locale);
+                                const isSelected = selectedCompareLang === lang;
+                                return (
+                                  <button
+                                    key={lang}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={isSelected}
+                                    onClick={() => setSelectedCompareLang(lang)}
+                                    className="studio-pill-3d inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold sm:text-sm"
+                                  >
+                                    <meta.Icon
+                                      className="h-3.5 w-3.5 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{meta.name}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {(() => {
+                              const meta = getLanguageMeta(
+                                selectedCompareLang,
+                                locale,
+                              );
+                              const example =
+                                langComparator[selectedCompareLang];
+                              return (
+                                <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-primary p-4">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-sm font-bold text-text-primary">
+                                      {meta.name}
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                                    >
+                                      <meta.Icon
+                                        className="h-3 w-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>{meta.statusLabel}</span>
+                                    </span>
+                                  </div>
+                                  <pre
+                                    style={{
+                                      fontSize: "var(--code-font-size)",
+                                    }}
+                                    className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-3 font-mono leading-relaxed text-text-primary"
+                                  >
+                                    <code>{example.code}</code>
+                                  </pre>
+                                  <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
+                                    {example.note[locale]}
+                                  </p>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        ) : (
+                          <div className="grid gap-3 md:grid-cols-3">
+                            {COMPARE_LANGUAGES.map((lang) => {
+                              const meta = getLanguageMeta(lang, locale);
+                              const example = langComparator[lang];
+                              return (
+                                <div
+                                  key={lang}
+                                  className="flex min-w-0 flex-col rounded-xl border border-border-subtle bg-bg-primary p-3.5"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span className="text-sm font-bold text-text-primary">
+                                      {meta.name}
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
+                                    >
+                                      <meta.Icon
+                                        className="h-3 w-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>{meta.statusCode}</span>
+                                    </span>
+                                  </div>
+                                  <pre className="mt-2.5 flex-1 overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-2.5 font-mono text-[11px] leading-relaxed text-text-primary">
+                                    <code>{example.code}</code>
+                                  </pre>
+                                  <p className="mt-2.5 text-[11px] leading-relaxed text-text-secondary">
+                                    {example.note[locale]}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {activeModule.sandboxPresets && (
+                          <div className="space-y-3 rounded-xl border border-accent/30 bg-accent/5 p-4">
+                            <div className="space-y-1">
+                              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-text">
+                                <ShieldCheck
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {locale === "es"
+                                    ? "Tus borradores del sandbox no se sobrescriben"
+                                    : "Your saved sandbox drafts stay untouched"}
+                                </span>
+                              </p>
+                              {selectedCompareLang === "rust" &&
+                                compareMode === "tabs" && (
+                                  <p className="text-xs text-text-secondary">
+                                    {locale === "es"
+                                      ? "Rust usa un sandbox remoto (server_sandbox). Puedes probar este mismo ejemplo ahora mismo en Python o JavaScript dentro de tu navegador."
+                                      : "Rust uses a remote sandbox (server_sandbox). You can run this same concept right now in Python or JavaScript inside your browser."}
+                                  </p>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                              <Link
+                                href={`/practice?lang=${primarySandboxLang}&preset=${activeModule.id}`}
+                                className="studio-btn-3d inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:w-auto"
+                              >
+                                <Play
+                                  className="h-4 w-4 shrink-0 fill-current"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {locale === "es"
+                                    ? `Probar este ejemplo (${primarySandboxLang === "python" ? "Python" : "JavaScript"})`
+                                    : `Try this example (${primarySandboxLang === "python" ? "Python" : "JavaScript"})`}
+                                </span>
+                              </Link>
+
+                              <Link
+                                href={`/practice?lang=${secondarySandboxLang}&preset=${activeModule.id}`}
+                                className="studio-pill-3d inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:w-auto"
+                              >
+                                <Play
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {locale === "es"
+                                    ? `Probar en ${secondarySandboxLang === "python" ? "Python" : "JavaScript"}`
+                                    : `Try in ${secondarySandboxLang === "python" ? "Python" : "JavaScript"}`}
+                                </span>
+                              </Link>
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })()
+                ) : (
+                  (() => {
+                    const practical = activeModule.comparator;
+                    const activeScenario =
+                      (manualScenario &&
+                      manualScenario.forModuleId === activeModule.id
+                        ? practical.items.find(
+                            (item) => item.id === manualScenario.scenarioId,
+                          )
+                        : undefined) ?? practical.items[0];
+                    if (!activeScenario) return null;
+
+                    return (
+                      <section
+                        aria-labelledby="comparator-heading"
+                        className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
+                      >
+                        <div className="space-y-1">
+                          <h3
+                            id="comparator-heading"
+                            className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
+                          >
+                            <Terminal
+                              className="h-4 w-4 shrink-0 text-accent-text"
+                              aria-hidden="true"
+                            />
+                            <span>{practical.title[locale]}</span>
+                          </h3>
+                          <p className="text-xs text-text-secondary sm:text-sm">
+                            {practical.subtitle[locale]}
+                          </p>
+                        </div>
+
+                        <div
+                          role="tablist"
+                          aria-label={
+                            locale === "es"
+                              ? "Escenarios prácticos"
+                              : "Practical scenarios"
+                          }
+                          className="flex flex-wrap gap-1.5"
+                        >
+                          {practical.items.map((item) => {
+                            const isSelected = item.id === activeScenario.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={isSelected}
+                                onClick={() =>
+                                  setManualScenario({
+                                    forModuleId: activeModule.id,
+                                    scenarioId: item.id,
+                                  })
+                                }
+                                className="studio-pill-3d inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                              >
+                                <span>{item.label[locale]}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <div className="flex min-w-0 flex-col rounded-xl border border-border-subtle bg-bg-primary p-4">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold uppercase tracking-wide text-text-secondary">
+                                {activeScenario.inputTitle[locale]}
+                              </span>
+                              {activeScenario.statusBadge && (
+                                <code className="rounded-full bg-accent/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-accent-text">
+                                  {activeScenario.statusBadge}
+                                </code>
+                              )}
+                            </div>
+                            <pre className="flex-1 overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-3 font-mono text-xs leading-relaxed text-text-primary">
+                              <code>{activeScenario.inputCode}</code>
+                            </pre>
+                          </div>
+
+                          <div className="flex min-w-0 flex-col rounded-xl border border-status-success/30 bg-status-success/5 p-4">
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold uppercase tracking-wide text-status-success-text">
+                                {activeScenario.outputTitle[locale]}
+                              </span>
+                            </div>
+                            <pre className="flex-1 overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-3 font-mono text-xs leading-relaxed text-text-primary">
+                              <code>{activeScenario.outputCode}</code>
+                            </pre>
+                          </div>
+                        </div>
+
+                        <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
+                          {activeScenario.note[locale]}
+                        </p>
+
+                        <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-bg-primary p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+                          <p className="flex items-start gap-2 text-text-secondary">
+                            <Info
+                              className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
+                              aria-hidden="true"
+                            />
+                            <span className="leading-relaxed">
+                              {locale === "es"
+                                ? "Por seguridad, el sandbox del navegador bloquea la red y la terminal del sistema. Practica estos comandos en tu propia terminal o proyecto local."
+                                : "For safety, the browser sandbox blocks network and shell access. Practice these commands in your own local terminal or project."}
+                            </span>
+                          </p>
+                          <Link
+                            href="/practice"
+                            className="studio-pill-3d inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold"
+                          >
+                            <span>
+                              {locale === "es" ? "Ir a Práctica" : "Open Practice"}
+                            </span>
+                            <ArrowRight
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </div>
+                      </section>
+                    );
+                  })()
+                )}
+
+                {/* Quick Check (Comprobación rápida) to mark module completed */}
+                {activeModule.quickCheck && (
                   <section
-                    aria-labelledby="comparator-heading"
-                    className="space-y-4 rounded-2xl border border-border-subtle bg-bg-surface p-5 sm:p-6"
+                    aria-labelledby="quick-check-heading"
+                    className="studio-card-3d space-y-4 rounded-2xl p-5 sm:p-6"
                   >
                     <div className="space-y-1">
                       <h3
-                        id="comparator-heading"
+                        id="quick-check-heading"
                         className="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg"
                       >
-                        <Terminal
+                        <CheckCircle2
                           className="h-4 w-4 shrink-0 text-accent-text"
                           aria-hidden="true"
                         />
-                        <span>{practical.title[locale]}</span>
+                        <span>
+                          {locale === "es"
+                            ? "Comprobación rápida"
+                            : "Quick check"}
+                        </span>
                       </h3>
-                      <p className="text-xs text-text-secondary sm:text-sm">
-                        {practical.subtitle[locale]}
+                      <p className="text-sm font-medium text-text-primary">
+                        {activeModule.quickCheck.question[locale]}
                       </p>
                     </div>
 
-                    {/* Scenario selector tabs */}
-                    <div
-                      role="tablist"
-                      aria-label={
-                        locale === "es"
-                          ? "Escenarios prácticos"
-                          : "Practical scenarios"
-                      }
-                      className="flex flex-wrap gap-1.5"
-                    >
-                      {practical.items.map((item) => {
-                        const isSelected = item.id === activeScenario.id;
+                    <div className="space-y-2">
+                      {activeModule.quickCheck.options.map((opt, idx) => {
+                        const isPicked = activeQuickCheckIndex === idx;
+                        const isCorrect =
+                          idx === activeModule.quickCheck?.correctIndex;
                         return (
                           <button
-                            key={item.id}
+                            key={idx}
                             type="button"
-                            role="tab"
-                            aria-selected={isSelected}
+                            aria-pressed={isPicked}
                             onClick={() =>
-                              setManualScenario({
+                              setQuickCheckChoice({
                                 forModuleId: activeModule.id,
-                                scenarioId: item.id,
+                                optionIndex: idx,
                               })
                             }
-                            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                              isSelected
-                                ? "border-accent bg-accent-solid text-accent-foreground"
-                                : "border-border-subtle bg-bg-primary text-text-secondary hover:border-accent/50 hover:text-text-primary"
+                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition-colors sm:text-sm ${
+                              isPicked && isCorrect
+                                ? "border-status-success bg-status-success/15 text-status-success-text"
+                                : isPicked && !isCorrect
+                                  ? "border-status-error bg-status-error/10 text-status-error-text"
+                                  : "border-border-subtle bg-bg-primary text-text-primary hover:border-accent"
                             }`}
                           >
-                            <span>{item.label[locale]}</span>
+                            <span>{opt[locale]}</span>
+                            {isPicked && (
+                              <span className="shrink-0 font-mono text-xs">
+                                {isCorrect ? "✅" : "↺"}
+                              </span>
+                            )}
                           </button>
                         );
                       })}
                     </div>
 
-                    {/* Side-by-side Command / Request vs Expected Output */}
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div className="flex min-w-0 flex-col rounded-xl border border-border-subtle bg-bg-primary p-4">
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wide text-text-secondary">
-                            {activeScenario.inputTitle[locale]}
-                          </span>
-                          {activeScenario.statusBadge && (
-                            <code className="rounded-full bg-accent/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-accent-text">
-                              {activeScenario.statusBadge}
-                            </code>
-                          )}
-                        </div>
-                        <pre className="flex-1 overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-3 font-mono text-xs leading-relaxed text-text-primary">
-                          <code>{activeScenario.inputCode}</code>
-                        </pre>
-                      </div>
-
-                      <div className="flex min-w-0 flex-col rounded-xl border border-status-success/30 bg-status-success/5 p-4">
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wide text-status-success-text">
-                            {activeScenario.outputTitle[locale]}
-                          </span>
-                        </div>
-                        <pre className="flex-1 overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface p-3 font-mono text-xs leading-relaxed text-text-primary">
-                          <code>{activeScenario.outputCode}</code>
-                        </pre>
-                      </div>
-                    </div>
-
-                    <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
-                      {activeScenario.note[locale]}
-                    </p>
-
-                    <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-bg-primary p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
-                      <p className="flex items-start gap-2 text-text-secondary">
-                        <Info
-                          className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
-                          aria-hidden="true"
-                        />
-                        <span className="leading-relaxed">
-                          {locale === "es"
-                            ? "Por seguridad, el sandbox del navegador bloquea la red y la terminal del sistema. Practica estos comandos en tu propia terminal o proyecto local."
-                            : "For safety, the browser sandbox blocks network and shell access. Practice these commands in your own local terminal or project."}
-                        </span>
-                      </p>
-                      <Link
-                        href="/practice"
-                        className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-bg-surface px-3 py-1.5 font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent-text"
+                    {activeQuickCheckIndex !== null && (
+                      <div
+                        aria-live="polite"
+                        className={`space-y-3 rounded-xl border p-4 text-xs sm:text-sm ${
+                          activeQuickCheckIndex ===
+                          activeModule.quickCheck.correctIndex
+                            ? "border-status-success/40 bg-status-success/10 text-text-primary"
+                            : "border-status-warning/40 bg-status-warning/10 text-text-primary"
+                        }`}
                       >
-                        <span>
-                          {locale === "es" ? "Ir a Práctica" : "Open Practice"}
-                        </span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                    </div>
+                        <p className="leading-relaxed">
+                          {activeQuickCheckIndex ===
+                          activeModule.quickCheck.correctIndex
+                            ? activeModule.quickCheck.explanation[locale]
+                            : locale === "es"
+                              ? "Casi: vuelve a leer la idea clave y prueba otra opción."
+                              : "Close: revisit the key takeaway and try another option."}
+                        </p>
+
+                        {activeQuickCheckIndex ===
+                          activeModule.quickCheck.correctIndex &&
+                          !isActiveCompleted && (
+                            <button
+                              type="button"
+                              disabled={savingId === activeModule.id}
+                              onClick={() =>
+                                void handleMarkCompletedExplicit(activeModule.id)
+                              }
+                              className="studio-btn-3d inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold sm:text-sm"
+                            >
+                              <CheckCircle2
+                                className="h-4 w-4 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {locale === "es"
+                                  ? "¡Correcto! Marcar módulo como completado"
+                                  : "Correct! Mark module as completed"}
+                              </span>
+                            </button>
+                          )}
+                      </div>
+                    )}
                   </section>
-                );
-              })()
-            )}
+                )}
 
-            {/* Footer Prev / Next Module Navigation */}
-            <nav
-              aria-label={
-                locale === "es"
-                  ? "Navegación entre módulos"
-                  : "Module navigation"
-              }
-              className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              {previousModule ? (
-                <button
-                  type="button"
-                  onClick={() => handleSelectModule(previousModule.id)}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border-subtle bg-bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent-text sm:justify-start"
+                {/* Footer Prev / Next Module Navigation */}
+                <nav
+                  aria-label={
+                    locale === "es"
+                      ? "Navegación entre módulos"
+                      : "Module navigation"
+                  }
+                  className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    {previousModule.order}. {previousModule.title[locale]}
-                  </span>
-                </button>
-              ) : (
-                <div className="hidden sm:block" />
-              )}
+                  {previousModule ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectModule(previousModule.id, true)}
+                      className="studio-pill-3d inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:justify-start"
+                    >
+                      <ArrowLeft
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {previousModule.order}. {previousModule.title[locale]}
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="hidden sm:block" />
+                  )}
 
-              {nextModule ? (
-                <button
-                  type="button"
-                  onClick={() => handleSelectModule(nextModule.id)}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2.5 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-95 sm:justify-end"
-                >
-                  <span className="truncate">
-                    {locale === "es" ? "Siguiente: " : "Next: "}
-                    {nextModule.order}. {nextModule.title[locale]}
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </button>
-              ) : (
-                <Link
-                  href="/learn/universal-01-text-encoding"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2.5 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-95"
-                >
-                  <span>
-                    {locale === "es"
-                      ? "Ir a las 5 lecciones prácticas"
-                      : "Continue to 5 hands-on lessons"}
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </Link>
-              )}
-            </nav>
-          </article>
-        </div>
+                  {nextModule ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectModule(nextModule.id, true)}
+                      className="studio-btn-3d inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:justify-end"
+                    >
+                      <span className="truncate">
+                        {locale === "es" ? "Siguiente: " : "Next: "}
+                        {nextModule.order}. {nextModule.title[locale]}
+                      </span>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ) : (
+                    <Link
+                      href="/learn/universal-01-text-encoding"
+                      className="studio-btn-3d inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                    >
+                      <span>
+                        {locale === "es"
+                          ? "Ir a las lecciones prácticas"
+                          : "Continue to hands-on lessons"}
+                      </span>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  )}
+                </nav>
+              </article>
+            </div>
+          </>
+        )}
       </div>
     </AppShell>
   );

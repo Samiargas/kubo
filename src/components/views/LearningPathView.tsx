@@ -7,16 +7,27 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  Code2,
+  Compass,
   Layers,
   ListOrdered,
   Play,
+  ShieldCheck,
   Sparkles,
   SquarePen,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AppShell, KuboLogoFull, useAppPreferences } from "@/components/shell";
-import { getAllFundamentalsModules } from "@/content/fundamentals-guide";
+import {
+  AppShell,
+  KuboLogoFull,
+  useAppPreferences,
+  useAuthSync,
+} from "@/components/shell";
+import {
+  FUNDAMENTALS_BLOCKS,
+  getAllFundamentalsModules,
+} from "@/content/fundamentals-guide";
 import type {
   InteractiveWidget,
   LessonDraft,
@@ -68,6 +79,7 @@ function getContinueReasonCopy(
     | "start_first"
     | "review_completed",
   locale: Locale,
+  lessonCount: number,
 ): string {
   switch (reason) {
     case "resume_in_progress":
@@ -84,8 +96,8 @@ function getContinueReasonCopy(
         : "Recommended next step after completing your last lesson.";
     case "review_completed":
       return locale === "es"
-        ? "Completaste las 5 lecciones semilla. Puedes repasar o experimentar en Práctica."
-        : "You completed all 5 seed lessons. Review anytime or experiment in Practice.";
+        ? `Completaste las ${lessonCount} lecciones prácticas. Puedes repasar o experimentar en Práctica.`
+        : `You completed all ${lessonCount} seed lessons. Review anytime or experiment in Practice.`;
     case "start_first":
       return locale === "es"
         ? "Empieza desde cero: comprende cómo las computadoras guardan y manipulan información."
@@ -95,6 +107,7 @@ function getContinueReasonCopy(
 
 export function LearningPathView({ lessons }: LearningPathViewProps) {
   const { preferences } = useAppPreferences();
+  const { syncVersion } = useAuthSync();
   const locale = preferences.locale;
 
   const [progressList, setProgressList] = useState<LessonProgress[]>([]);
@@ -128,7 +141,7 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncVersion]);
 
   const progressByLesson = useMemo(
     () => new Map(progressList.map((item) => [item.lessonId, item])),
@@ -163,16 +176,26 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
     [fundamentalsModules, progressList],
   );
 
+  const block0Count = useMemo(
+    () => fundamentalsModules.filter((m) => m.block === 0).length,
+    [fundamentalsModules],
+  );
+  const block7Count = useMemo(
+    () => fundamentalsModules.filter((m) => m.block === 7).length,
+    [fundamentalsModules],
+  );
+
   return (
     <AppShell>
       <div className="space-y-8">
-        {/* Hero Header + Continue where you left off */}
+        {/* Estudio Fresco Bento Grid with Kubo 3D Brand */}
         <section
           aria-labelledby="path-heading"
-          className="rounded-2xl border border-border-subtle bg-bg-surface p-5 shadow-xs sm:p-7"
+          className="grid grid-cols-1 gap-4 md:grid-cols-12"
         >
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 max-w-2xl space-y-3">
+          {/* Tile 1: Kubo Brand Hero & Overall Universal Progress */}
+          <div className="studio-bento-tile flex flex-col justify-between gap-5 rounded-2xl p-5 sm:p-6 md:col-span-7">
+            <div className="space-y-3">
               <div className="flex items-center gap-3.5 sm:gap-4">
                 <KuboLogoFull
                   alt={
@@ -194,6 +217,11 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                   <p className="text-lg font-extrabold tracking-tight text-text-primary sm:text-xl">
                     Kubo
                   </p>
+                  <p className="text-[11px] font-medium text-text-secondary">
+                    {locale === "es"
+                      ? `${fundamentalsModules.length} módulos en ${FUNDAMENTALS_BLOCKS.length} bloques + ${lessons.length} lecciones`
+                      : `${fundamentalsModules.length} modules in ${FUNDAMENTALS_BLOCKS.length} blocks + ${lessons.length} lessons`}
+                  </p>
                 </div>
               </div>
 
@@ -208,50 +236,51 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
 
               <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
                 {locale === "es"
-                  ? "Cinco lecciones prácticas y agnósticas al lenguaje con laboratorios interactivos, pruebas locales en JavaScript y comparación con Python y Rust."
-                  : "Five hands-on, language-agnostic lessons featuring interactive labs, local JavaScript tests, and side-by-side Python and Rust comparison."}
+                  ? `${lessons.length} lecciones prácticas agnósticas al lenguaje con laboratorios interactivos, y ${fundamentalsModules.length} módulos de Fundamentos organizados en ${FUNDAMENTALS_BLOCKS.length} bloques.`
+                  : `${lessons.length} hands-on, language-agnostic lessons with interactive labs, plus ${fundamentalsModules.length} Fundamentals modules across ${FUNDAMENTALS_BLOCKS.length} blocks.`}
               </p>
-
-              {/* Progress bar */}
-              <div className="pt-1">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-text-secondary">
-                  <span>
-                    {locale === "es"
-                      ? "Progreso en este dispositivo"
-                      : "Progress on this device"}
-                  </span>
-                  <span className="font-mono font-semibold text-text-primary">
-                    {loaded
-                      ? locale === "es"
-                        ? `${completedCount}/${lessons.length} completadas (${completionPercent}%)`
-                        : `${completedCount}/${lessons.length} completed (${completionPercent}%)`
-                      : `—/${lessons.length}`}
-                  </span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-valuenow={completionPercent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={
-                    locale === "es"
-                      ? "Porcentaje de lecciones completadas"
-                      : "Percentage of lessons completed"
-                  }
-                  className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-bg-elevated"
-                >
-                  <div
-                    style={{ width: `${completionPercent}%` }}
-                    className="h-full rounded-full bg-status-success transition-all duration-300"
-                  />
-                </div>
-              </div>
             </div>
 
-            {/* Continue CTA Card */}
-            {continueTarget && (
-              <div className="w-full shrink-0 rounded-xl border border-accent/30 bg-accent/5 p-4 lg:w-80">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-text">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-text-secondary">
+                <span>
+                  {locale === "es"
+                    ? "Progreso en lecciones prácticas"
+                    : "Hands-on lessons progress"}
+                </span>
+                <span className="font-mono font-semibold text-text-primary">
+                  {loaded
+                    ? locale === "es"
+                      ? `${completedCount}/${lessons.length} completadas (${completionPercent}%)`
+                      : `${completedCount}/${lessons.length} completed (${completionPercent}%)`
+                    : `—/${lessons.length}`}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-valuenow={completionPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={
+                  locale === "es"
+                    ? "Porcentaje de lecciones completadas"
+                    : "Percentage of lessons completed"
+                }
+                className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-bg-elevated"
+              >
+                <div
+                  style={{ width: `${completionPercent}%` }}
+                  className="h-full rounded-full bg-status-success transition-all duration-300"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Tile 2: Continue where you left off */}
+          {continueTarget && (
+            <div className="studio-bento-tile flex flex-col justify-between gap-4 rounded-2xl border-accent/40 bg-accent/5 p-5 sm:p-6 md:col-span-5">
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-accent-text">
                   {continueTarget.hasPriorActivity
                     ? locale === "es"
                       ? "Último avance detectado"
@@ -260,120 +289,186 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                       ? "Tu punto de partida"
                       : "Your starting point"}
                 </p>
-                <h2 className="mt-1 text-base font-bold text-text-primary">
+                <h2 className="text-lg font-bold text-text-primary">
                   {continueTarget.lesson.order}.{" "}
                   {continueTarget.lesson.title[locale]}
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+                <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
                   {loaded
-                    ? getContinueReasonCopy(continueTarget.reason, locale)
+                    ? getContinueReasonCopy(
+                        continueTarget.reason,
+                        locale,
+                        lessons.length,
+                      )
                     : locale === "es"
                       ? "Consultando tu avance local en IndexedDB..."
                       : "Reading your local progress from IndexedDB..."}
                 </p>
-
-                <Link
-                  href={`/learn/${continueTarget.lesson.id}`}
-                  className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2.5 text-sm font-semibold text-accent-foreground shadow-xs transition-opacity hover:opacity-95"
-                >
-                  <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
-                  <span className="truncate">
-                    {locale === "es"
-                      ? "Continuar donde lo dejaste"
-                      : "Continue where you left off"}
-                  </span>
-                </Link>
               </div>
-            )}
-          </div>
-        </section>
 
-        {/* Featured card: Start here — Language fundamentals */}
-        <section
-          aria-labelledby="fundamentals-cta-heading"
-          className="rounded-2xl border border-accent/35 bg-accent/5 p-5 shadow-xs sm:p-6"
-        >
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0 max-w-2xl space-y-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-semibold text-accent-text">
-                <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
+              <Link
+                href={`/learn/${continueTarget.lesson.id}`}
+                className="studio-btn-3d inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+              >
+                <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
+                <span className="truncate">
                   {locale === "es"
-                    ? `Empieza aquí · ${fundamentalsModules.length} módulos guiados`
-                    : `Start here · ${fundamentalsModules.length} guided modules`}
+                    ? "Continuar donde lo dejaste"
+                    : "Continue where you left off"}
+                </span>
+              </Link>
+            </div>
+          )}
+
+          {/* Tile 3: Fundamentals (Bloque 0 .. Bloque 7) */}
+          <div className="studio-bento-tile flex flex-col justify-between gap-4 rounded-2xl p-5 sm:p-6 md:col-span-8">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent-text">
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {locale === "es"
+                      ? `Empieza aquí · ${fundamentalsModules.length} módulos en ${FUNDAMENTALS_BLOCKS.length} bloques`
+                      : `Start here · ${fundamentalsModules.length} modules in ${FUNDAMENTALS_BLOCKS.length} blocks`}
+                  </span>
                 </span>
               </div>
 
-              <h2
-                id="fundamentals-cta-heading"
-                className="text-lg font-bold tracking-tight text-text-primary sm:text-xl"
-              >
-                {locale === "es"
-                  ? "Empieza aquí: Fundamentos del lenguaje"
-                  : "Start here: Language fundamentals"}
-              </h2>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <h2
+                    id="fundamentals-cta-heading"
+                    className="text-lg font-bold tracking-tight text-text-primary sm:text-xl"
+                  >
+                    {locale === "es"
+                      ? "Fundamentos desde principiante total"
+                      : "Fundamentals from total beginner"}
+                  </h2>
+                  <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
+                    {locale === "es"
+                      ? "Incluye Bloque 0 (rutas, Internet, terminal sin miedo e inglés técnico), base de código, Git/APIs y Bloque 7 (trampas de datos, seguridad, diseño PWA y mapas)."
+                      : "Includes Block 0 (paths, Internet, fearless terminal, tech English), coding core, Git/APIs, and Block 7 (data traps, security, PWA design, and project maps)."}
+                  </p>
+                </div>
 
-              <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
-                {locale === "es"
-                  ? "Desde símbolos (), [], {} hasta clases, terminal/Git y Frontend, Backend, APIs y bases de datos. Incluye inspector clicable y comparador práctico."
-                  : "From (), [], {} symbols through classes, terminal/Git, and Frontend, Backend, APIs, and databases. Includes a clickable inspector and practical comparator."}
-              </p>
+                <Link
+                  href="/fundamentals"
+                  className="studio-btn-3d inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold sm:w-auto"
+                >
+                  <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {fundamentalsStats.completedCount > 0
+                      ? locale === "es"
+                        ? "Continuar Fundamentos"
+                        : "Continue Fundamentals"
+                      : locale === "es"
+                        ? "Abrir Fundamentos"
+                        : "Open Fundamentals"}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </Link>
+              </div>
 
-              <div className="max-w-sm pt-1">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-text-secondary">
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/fundamentals?module=computer-inside-files-paths"
+                  className="studio-pill-3d inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                >
                   <span>
                     {locale === "es"
-                      ? "Avance en Fundamentos"
-                      : "Fundamentals progress"}
+                      ? `Bloque 0 · Principiante (${block0Count})`
+                      : `Block 0 · Beginner (${block0Count})`}
                   </span>
-                  <span className="font-mono font-semibold text-text-primary">
-                    {loaded
-                      ? locale === "es"
-                        ? `${fundamentalsStats.completedCount}/${fundamentalsStats.totalModules} módulos`
-                        : `${fundamentalsStats.completedCount}/${fundamentalsStats.totalModules} modules`
-                      : `—/${fundamentalsStats.totalModules}`}
-                  </span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-valuenow={fundamentalsStats.completionPercent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={
-                    locale === "es"
-                      ? "Porcentaje de módulos de fundamentos completados"
-                      : "Percentage of fundamentals modules completed"
-                  }
-                  className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-bg-surface"
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/fundamentals?module=data-traps-before-coding"
+                  className="studio-pill-3d inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
                 >
-                  <div
-                    style={{ width: `${fundamentalsStats.completionPercent}%` }}
-                    className="h-full rounded-full bg-status-success transition-all duration-300"
-                  />
-                </div>
+                  <ShieldCheck className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                  <span>
+                    {locale === "es"
+                      ? `Bloque 7 · Criterio práctico (${block7Count})`
+                      : `Block 7 · Practical (${block7Count})`}
+                  </span>
+                </Link>
               </div>
             </div>
 
-            <Link
-              href="/fundamentals"
-              className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-accent-solid px-5 py-2.5 text-sm font-semibold text-accent-foreground shadow-xs transition-opacity hover:opacity-95 md:w-auto"
-            >
-              <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {fundamentalsStats.completedCount > 0
-                  ? locale === "es"
-                    ? "Continuar Fundamentos"
-                    : "Continue Fundamentals"
-                  : locale === "es"
-                    ? "Abrir Fundamentos"
-                    : "Open Fundamentals"}
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </Link>
+            <div>
+              <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-text-secondary">
+                <span>
+                  {locale === "es"
+                    ? "Avance en Fundamentos"
+                    : "Fundamentals progress"}
+                </span>
+                <span className="font-mono font-semibold text-text-primary">
+                  {loaded
+                    ? locale === "es"
+                      ? `${fundamentalsStats.completedCount}/${fundamentalsStats.totalModules} módulos (${fundamentalsStats.completionPercent}%)`
+                      : `${fundamentalsStats.completedCount}/${fundamentalsStats.totalModules} modules (${fundamentalsStats.completionPercent}%)`
+                    : `—/${fundamentalsStats.totalModules}`}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-valuenow={fundamentalsStats.completionPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={
+                  locale === "es"
+                    ? "Porcentaje de módulos de fundamentos completados"
+                    : "Percentage of fundamentals modules completed"
+                }
+                className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-bg-elevated"
+              >
+                <div
+                  style={{ width: `${fundamentalsStats.completionPercent}%` }}
+                  className="h-full rounded-full bg-status-success transition-all duration-300"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Tile 4: Quick Tools Bento */}
+          <div className="studio-bento-tile flex flex-col justify-between gap-3 rounded-2xl p-5 md:col-span-4">
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-text-secondary">
+                {locale === "es" ? "Accesos rápidos" : "Quick access"}
+              </p>
+              <p className="font-mono text-2xl font-bold text-text-primary">
+                {fundamentalsModules.length + lessons.length}{" "}
+                <span className="font-sans text-xs font-medium text-text-secondary">
+                  {locale === "es" ? "contenidos totales" : "total items"}
+                </span>
+              </p>
+              <p className="text-[11px] text-text-secondary">
+                {locale === "es"
+                  ? `${FUNDAMENTALS_BLOCKS.length} bloques de Fundamentos · ${lessons.length} lecciones prácticas`
+                  : `${FUNDAMENTALS_BLOCKS.length} Fundamentals blocks · ${lessons.length} hands-on lessons`}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/practice"
+                className="studio-pill-3d flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-xs font-bold"
+              >
+                <Code2 className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                <span>{locale === "es" ? "Práctica" : "Practice"}</span>
+              </Link>
+              <Link
+                href="/explore"
+                className="studio-pill-3d flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-xs font-bold"
+              >
+                <Compass className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                <span>{locale === "es" ? "Explorar" : "Explore"}</span>
+              </Link>
+            </div>
           </div>
         </section>
 
-        {/* Visual ordered map of the 5 seed lessons */}
+        {/* Visual ordered map of universal lessons */}
         <section aria-labelledby="map-heading" className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
@@ -382,8 +477,8 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                 className="text-lg font-bold tracking-tight text-text-primary sm:text-xl"
               >
                 {locale === "es"
-                  ? "Mapa de la ruta (5 lecciones semilla)"
-                  : "Learning path map (5 seed lessons)"}
+                  ? `Mapa de la ruta (${lessons.length} lecciones prácticas)`
+                  : `Learning path map (${lessons.length} hands-on lessons)`}
               </h2>
               <p className="mt-0.5 text-xs text-text-secondary sm:text-sm">
                 {locale === "es"
@@ -474,10 +569,8 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
 
                   {/* Lesson card */}
                   <article
-                    className={`min-w-0 flex-1 rounded-2xl border bg-bg-surface p-4 transition-colors sm:p-5 ${
-                      isContinueTarget
-                        ? "border-accent/50 shadow-xs"
-                        : "border-border-subtle hover:border-accent/40"
+                    className={`studio-card-3d min-w-0 flex-1 rounded-2xl p-4 sm:p-5 ${
+                      isContinueTarget ? "border-accent/60" : ""
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
@@ -488,7 +581,10 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                       </span>
 
                       <span className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-semibold text-accent-text">
-                        <WidgetIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <WidgetIcon
+                          className="h-3 w-3 shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>
                           {getWidgetBadgeLabel(lesson.interactiveWidget, locale)}
                         </span>
@@ -530,14 +626,17 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
 
                       <Link
                         href={`/learn/${lesson.id}`}
-                        className={`inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors sm:w-auto sm:text-sm ${
+                        className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold sm:w-auto sm:text-sm ${
                           isContinueTarget && status !== "completed"
-                            ? "bg-accent-solid text-accent-foreground hover:opacity-95"
-                            : "border border-border-subtle bg-bg-elevated text-text-primary hover:border-accent hover:text-accent-text"
+                            ? "studio-btn-3d"
+                            : "studio-pill-3d"
                         }`}
                       >
                         <span>{statusMeta.cta}</span>
-                        <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <ArrowRight
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   </article>

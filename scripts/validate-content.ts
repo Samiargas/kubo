@@ -6,6 +6,8 @@ import { Worker as NodeWorker } from "node:worker_threads";
 import {
   FUNDAMENTALS_GUIDE,
   FundamentalsGuideSchema,
+  SURVIVAL_TECH_GLOSSARY,
+  TechGlossarySchema,
 } from "@/content/fundamentals-guide";
 import {
   type TestCase,
@@ -260,7 +262,7 @@ async function main(): Promise<void> {
     `\nResumen: ${validatedLessons.length}/${jsonFiles.length} lecciones válidas en Zod, ${passedTestCases}/${totalTestCases} testCases JS aprobados.`,
   );
 
-  // Validate structured Fundamentals guide (12 ordered bilingual modules)
+  // Validate structured Fundamentals guide and survival tech glossary
   const parsedFundamentals =
     FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE);
   if (!parsedFundamentals.success) {
@@ -271,6 +273,18 @@ async function main(): Promise<void> {
   } else {
     console.log(
       `[OK] src/content/fundamentals-guide.ts (${parsedFundamentals.data.length}/${parsedFundamentals.data.length} módulos válidos en Zod)`,
+    );
+  }
+
+  const parsedGlossary = TechGlossarySchema.safeParse(SURVIVAL_TECH_GLOSSARY);
+  if (!parsedGlossary.success) {
+    errorCount += 1;
+    console.error(
+      `[FAIL] src/content/fundamentals-glossary.ts: error de esquema Zod:\n${formatZodIssues(parsedGlossary.error.issues)}`,
+    );
+  } else {
+    console.log(
+      `[OK] src/content/fundamentals-glossary.ts (${parsedGlossary.data.length} términos válidos en Zod)`,
     );
   }
 

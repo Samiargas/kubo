@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell";
 import { FundamentalsView } from "@/components/views";
-import { getAllFundamentalsModules } from "@/content/fundamentals-guide";
+import {
+  FUNDAMENTALS_BLOCKS,
+  getAllFundamentalsModules,
+} from "@/content/fundamentals-guide";
+
+const modulesCount = getAllFundamentalsModules().length;
+const blocksCount = FUNDAMENTALS_BLOCKS.length;
 
 export const metadata: Metadata = {
   title: "Fundamentos del lenguaje",
-  description:
-    "Ruta de 12 módulos paso a paso desde cero hasta bases profesionales: símbolos, lógica, errores, clases, terminal/Git, Frontend/Backend/APIs y conexión al sandbox.",
+  description: `Kubo — Código que encaja. Ruta de ${modulesCount} módulos organizados en ${blocksCount} bloques (Bloque 0 al Bloque ${blocksCount - 1}): desde primeros pasos hasta criterio práctico, seguridad y diseño PWA.`,
 };
 
 export default function FundamentalsPage() {
