@@ -1,12 +1,14 @@
 import { getUniversalLessonById } from "@/lib/content/universal-lessons";
 import {
   type Locale,
+  type TutorRequest,
   TutorRequestSchema,
   type UniversalLesson,
 } from "@/lib/contracts";
 import { buildLocalSocraticFallback } from "./fallback";
 import {
   checkTutorInputLimits,
+  estimateTokenCount,
   formatRateLimitMessage,
   resolveServerTutorLimits,
   type TutorCostLimits,
@@ -19,6 +21,19 @@ import {
 } from "./prompt-builder";
 import { callTutorProvider } from "./provider";
 import type { TutorErrorBody, TutorResponse } from "./types";
+
+export interface PersistentDailyQuotaConsumeContext {
+  request: TutorRequest;
+  limits: TutorCostLimits;
+  estimatedTokens: number;
+}
+
+export interface PersistentDailyQuotaConsumeResult {
+  allowed: boolean;
+  requestsCount: number;
+  dailyLimit: number;
+  remainingDaily: number;
+}
 
 export interface HandleTutorRequestOptions {
   clientKey?: string;
@@ -39,6 +54,15 @@ export interface HandleTutorRequestOptions {
    * cannot bypass the daily quota.
    */
   externalDailyCount?: number;
+  /**
+   * Atomic persistent quota check-and-increment callback (e.g. Supabase RPC
+   * `public.consume_tutor_usage`). Invoked only after validation and the
+   * in-memory per-minute peek pass. Return `null` to fall back cleanly to
+   * the in-memory limiter.
+   */
+  consumePersistentDailyQuota?: (
+    context: PersistentDailyQuotaConsumeContext,
+  ) => Promise<PersistentDailyQuotaConsumeResult | null>;
 }
 
 export interface HandledTutorResult {
@@ -72,6 +96,52 @@ function detectRequestedLocale(rawBody: unknown): Locale {
     return "en";
   }
   return "es";
+}
+
+function buildDailyLimitExceededResult(
+  nowDate: Date,
+  limits: TutorCostLimits,
+  locale: Locale,
+  dailyLimitOverride?: number,
+): HandledTutorResult {
+  const nextUtcMidnight = Date.UTC(
+    nowDate.getUTCFullYear(),
+    nowDate.getUTCMonth(),
+    nowDate.getUTCDate() + 1,
+    0,
+    0,
+    0,
+    0,
+  );
+  const retryAfterMs = Math.max(1, nextUtcMidnight - nowDate.getTime());
+  const retrySeconds = Math.max(1, Math.ceil(retryAfterMs / 1_000));
+  const dailyLimit = dailyLimitOverride ?? limits.dailyFreeTierLimit;
+  const quota = {
+    remainingPerMinute: 0,
+    remainingDaily: 0,
+    limitPerMinute: limits.rateLimitPerMinute,
+    dailyLimit,
+  };
+  return {
+    httpStatus: 429,
+    headers: {
+      "Retry-After": String(retrySeconds),
+    },
+    body: {
+      error: formatRateLimitMessage(
+        {
+          allowed: false,
+          reason: "daily_free_tier_limit",
+          retryAfterMs,
+          quota,
+        },
+        locale,
+      ),
+      code: "rate_limited",
+      retryAfterMs,
+      quota,
+    },
+  };
 }
 
 /**
@@ -144,44 +214,47 @@ export async function handleTutorRequest(
     typeof options.externalDailyCount === "number" &&
     options.externalDailyCount >= limits.dailyFreeTierLimit
   ) {
-    const nowDate = now();
-    const nextUtcMidnight = Date.UTC(
-      nowDate.getUTCFullYear(),
-      nowDate.getUTCMonth(),
-      nowDate.getUTCDate() + 1,
-      0,
-      0,
-      0,
-      0,
-    );
-    const retryAfterMs = Math.max(1, nextUtcMidnight - nowDate.getTime());
-    const retrySeconds = Math.max(1, Math.ceil(retryAfterMs / 1_000));
-    const quota = {
-      remainingPerMinute: 0,
-      remainingDaily: 0,
-      limitPerMinute: limits.rateLimitPerMinute,
-      dailyLimit: limits.dailyFreeTierLimit,
-    };
+    return buildDailyLimitExceededResult(now(), limits, request.locale);
+  }
+
+  const peekCheck = rateLimiter.peek(clientKey);
+  if (!peekCheck.allowed) {
+    const retrySeconds = Math.max(1, Math.ceil(peekCheck.retryAfterMs / 1_000));
     return {
       httpStatus: 429,
       headers: {
         "Retry-After": String(retrySeconds),
       },
       body: {
-        error: formatRateLimitMessage(
-          {
-            allowed: false,
-            reason: "daily_free_tier_limit",
-            retryAfterMs,
-            quota,
-          },
-          request.locale,
-        ),
+        error: formatRateLimitMessage(peekCheck, request.locale),
         code: "rate_limited",
-        retryAfterMs,
-        quota,
+        retryAfterMs: peekCheck.retryAfterMs,
+        quota: peekCheck.quota,
       },
     };
+  }
+
+  let persistentResult: PersistentDailyQuotaConsumeResult | null = null;
+  if (options.consumePersistentDailyQuota) {
+    const estimatedTokens = Math.max(1, estimateTokenCount(request.userMessage));
+    try {
+      persistentResult = await options.consumePersistentDailyQuota({
+        request,
+        limits,
+        estimatedTokens,
+      });
+    } catch {
+      persistentResult = null;
+    }
+
+    if (persistentResult && !persistentResult.allowed) {
+      return buildDailyLimitExceededResult(
+        now(),
+        limits,
+        request.locale,
+        persistentResult.dailyLimit,
+      );
+    }
   }
 
   const rateCheck = rateLimiter.consume(clientKey);
@@ -201,6 +274,18 @@ export async function handleTutorRequest(
     };
   }
 
+  const effectiveQuota =
+    persistentResult && persistentResult.allowed
+      ? {
+          ...rateCheck.quota,
+          remainingDaily: Math.min(
+            rateCheck.quota.remainingDaily,
+            Math.max(0, persistentResult.remainingDaily),
+          ),
+          dailyLimit: persistentResult.dailyLimit,
+        }
+      : rateCheck.quota;
+
   const lookupLesson = options.lessonLookup ?? getUniversalLessonById;
   const lesson = lookupLesson(request.lessonId);
   const prompt = buildSocraticPrompt({ request, lesson, limits });
@@ -212,7 +297,7 @@ export async function handleTutorRequest(
       deliveryMode: "provider_unavailable",
       fallbackReason: "no_api_key",
       truncatedCode: prompt.truncatedCode,
-      quota: rateCheck.quota,
+      quota: effectiveQuota,
       now,
     });
     return {
@@ -248,7 +333,7 @@ export async function handleTutorRequest(
           mode: "ai_provider",
           provider: providerOutcome.provider,
           truncatedCode: prompt.truncatedCode,
-          quota: rateCheck.quota,
+          quota: effectiveQuota,
           generatedAt: now().toISOString(),
         },
       };
@@ -260,7 +345,7 @@ export async function handleTutorRequest(
       deliveryMode: "provider_unavailable",
       fallbackReason: "provider_error",
       truncatedCode: prompt.truncatedCode,
-      quota: rateCheck.quota,
+      quota: effectiveQuota,
       now,
     });
     return {
@@ -275,7 +360,7 @@ export async function handleTutorRequest(
     deliveryMode: "provider_unavailable",
     fallbackReason: providerOutcome.reason,
     truncatedCode: prompt.truncatedCode,
-    quota: rateCheck.quota,
+    quota: effectiveQuota,
     now,
   });
 

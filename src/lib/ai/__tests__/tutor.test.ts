@@ -483,4 +483,116 @@ describe("Server handler & fallback without API key", () => {
     assert.equal((result.body as TutorErrorBody).code, "rate_limited");
     assert.ok(result.headers?.["Retry-After"]);
   });
+
+  it("blocks request with 429 before calling provider when atomic persistent quota returns allowed=false", async () => {
+    let fetchCalled = false;
+    let rpcCalled = false;
+
+    const result = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "rpc-blocked-user",
+      env: { TUTOR_API_KEY: "test-server-only-key" },
+      rateLimiter: new TutorRateLimiter(),
+      consumePersistentDailyQuota: async () => {
+        rpcCalled = true;
+        return {
+          allowed: false,
+          requestsCount: DEFAULT_TUTOR_LIMITS.dailyFreeTierLimit,
+          dailyLimit: DEFAULT_TUTOR_LIMITS.dailyFreeTierLimit,
+          remainingDaily: 0,
+        };
+      },
+      fetchImpl: async () => {
+        fetchCalled = true;
+        throw new Error("Provider must not be called when persistent quota is exhausted");
+      },
+    });
+
+    assert.equal(rpcCalled, true);
+    assert.equal(fetchCalled, false);
+    assert.equal(result.httpStatus, 429);
+    assert.equal((result.body as TutorErrorBody).code, "rate_limited");
+    assert.ok(result.headers?.["Retry-After"]);
+  });
+
+  it("exposes remainingDaily from atomic persistent quota when allowed=true", async () => {
+    const result = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "rpc-allowed-user",
+      env: {},
+      rateLimiter: new TutorRateLimiter(),
+      consumePersistentDailyQuota: async () => ({
+        allowed: true,
+        requestsCount: 12,
+        dailyLimit: 30,
+        remainingDaily: 18,
+      }),
+    });
+
+    assert.equal(result.httpStatus, 200);
+    const body = result.body as TutorResponse;
+    assert.equal(body.quota?.remainingDaily, 18);
+    assert.equal(body.quota?.dailyLimit, 30);
+  });
+
+  it("skips consumePersistentDailyQuota when schema validation or per-minute limit fails", async () => {
+    let rpcCalls = 0;
+    const consumePersistentDailyQuota = async () => {
+      rpcCalls += 1;
+      return {
+        allowed: true,
+        requestsCount: 1,
+        dailyLimit: 30,
+        remainingDaily: 29,
+      };
+    };
+
+    const invalidResult = await handleTutorRequest(
+      { lessonId: "", mode: "bad" },
+      {
+        env: {},
+        rateLimiter: new TutorRateLimiter(),
+        consumePersistentDailyQuota,
+      },
+    );
+    assert.equal(invalidResult.httpStatus, 400);
+    assert.equal(rpcCalls, 0);
+
+    const limiter = new TutorRateLimiter({
+      rateLimitPerMinute: 1,
+      dailyFreeTierLimit: 10,
+    });
+    const first = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "rpc-min-limit",
+      env: {},
+      rateLimiter: limiter,
+      consumePersistentDailyQuota,
+    });
+    assert.equal(first.httpStatus, 200);
+    assert.equal(rpcCalls, 1);
+
+    const second = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "rpc-min-limit",
+      env: {},
+      rateLimiter: limiter,
+      consumePersistentDailyQuota,
+    });
+    assert.equal(second.httpStatus, 429);
+    assert.equal(rpcCalls, 1);
+  });
+
+  it("falls back cleanly to in-memory limiter when consumePersistentDailyQuota returns null", async () => {
+    const result = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "rpc-fallback-user",
+      env: {},
+      rateLimiter: new TutorRateLimiter({
+        rateLimitPerMinute: 5,
+        dailyFreeTierLimit: 20,
+      }),
+      consumePersistentDailyQuota: async () => null,
+    });
+
+    assert.equal(result.httpStatus, 200);
+    const body = result.body as TutorResponse;
+    assert.equal(body.quota?.remainingDaily, 19);
+    assert.equal(body.quota?.dailyLimit, 20);
+  });
 });

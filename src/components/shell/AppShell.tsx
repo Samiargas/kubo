@@ -80,7 +80,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             locale === "es"
               ? "Sincronizando cuenta y progreso"
               : "Syncing account and progress",
-          dotClass: "bg-accent",
+          pillClass:
+            "border-badge-accent-border bg-badge-accent-bg text-badge-accent-text hover:brightness-95",
+          dotClass: "bg-[#0f172a]",
           Icon: Loader2,
           spin: true,
         }
@@ -91,7 +93,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               locale === "es"
                 ? `Sincronizado (${user.email ?? user.displayName ?? "cuenta"})`
                 : `Synced (${user.email ?? user.displayName ?? "account"})`,
-            dotClass: "bg-status-success",
+            pillClass:
+              "border-badge-success-border bg-badge-success-bg text-badge-success-text hover:brightness-95",
+            dotClass: "bg-[#065f46]",
             Icon: Cloud,
             spin: false,
           }
@@ -102,7 +106,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 locale === "es"
                   ? "Pendiente de conexión: cambios guardados localmente"
                   : "Pending connection: changes saved locally",
-              dotClass: "bg-status-warning",
+              pillClass:
+                "border-badge-warning-border bg-badge-warning-bg text-badge-warning-text hover:brightness-95",
+              dotClass: "bg-[#78350f]",
               Icon: CloudOff,
               spin: false,
             }
@@ -113,6 +119,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   locale === "es"
                     ? "Error de sincronización (tus datos locales están seguros)"
                     : "Sync error (your local data is safe)",
+                pillClass:
+                  "border-badge-error-border bg-badge-error-bg text-badge-error-text hover:brightness-95",
                 dotClass: "bg-status-error",
                 Icon: CloudOff,
                 spin: false,
@@ -123,6 +131,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   locale === "es"
                     ? "Modo local (IndexedDB). Abre Cuenta y sincronización en Progreso."
                     : "Local mode (IndexedDB). Open Account & sync in Progress.",
+                pillClass:
+                  "border-border-subtle bg-bg-elevated text-text-primary hover:border-accent",
                 dotClass: "",
                 Icon: HardDrive,
                 spin: false,
@@ -199,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-current={active ? "page" : undefined}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm transition-colors ${
                     active
-                      ? "bg-accent/12 font-semibold text-accent-text"
+                      ? "bg-surface-accent-tint font-semibold text-accent-text"
                       : "font-medium text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
                   }`}
                 >
@@ -216,11 +226,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               href="/progress#account-sync"
               aria-label={accountBadge.title}
               title={accountBadge.title}
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-bg-elevated text-text-primary transition-colors hover:border-accent sm:w-auto sm:px-2.5"
+              className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border transition-all sm:w-auto sm:px-2.5 ${accountBadge.pillClass}`}
             >
               <AccountIcon
                 className={`h-4 w-4 shrink-0 ${
-                  accountBadge.spin ? "animate-spin text-accent-text" : ""
+                  accountBadge.spin ? "animate-spin" : ""
                 }`}
                 aria-hidden="true"
               />

@@ -41,6 +41,8 @@ export {
   handleTutorRequest,
   type HandledTutorResult,
   type HandleTutorRequestOptions,
+  type PersistentDailyQuotaConsumeContext,
+  type PersistentDailyQuotaConsumeResult,
 } from "./service";
 export {
   TutorClientError,

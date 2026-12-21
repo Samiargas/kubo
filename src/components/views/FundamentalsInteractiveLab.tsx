@@ -263,7 +263,7 @@ function HardwarePathsLab({ locale }: { locale: Locale }) {
                     onClick={() => setSelectedFileId(file.id)}
                     className={`flex min-h-10 w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left font-mono text-xs transition-colors ${
                       active
-                        ? "border-accent bg-accent/15 font-bold text-accent-text"
+                        ? "border-accent bg-surface-accent-tint font-bold text-accent-text"
                         : "border-transparent bg-bg-surface text-text-primary hover:border-border-subtle"
                     }`}
                   >
@@ -281,12 +281,12 @@ function HardwarePathsLab({ locale }: { locale: Locale }) {
                     )}
                     <span className="truncate">{displayedName}</span>
                     {file.isDotFile && (
-                      <span className="ml-auto shrink-0 rounded bg-status-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-status-warning-text">
+                      <span className="ml-auto shrink-0 rounded border border-badge-warning-border bg-badge-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-badge-warning-text">
                         {locale === "es" ? "oculto" : "hidden"}
                       </span>
                     )}
                     {hideWinExtensions && file.id === "double-ext" && (
-                      <span className="ml-auto shrink-0 rounded bg-status-error/15 px-1.5 py-0.5 text-[10px] font-semibold text-status-error-text">
+                      <span className="ml-auto shrink-0 rounded border border-badge-error-border bg-badge-error-bg px-1.5 py-0.5 text-[10px] font-semibold text-badge-error-text">
                         ¡.txt!
                       </span>
                     )}
@@ -300,7 +300,7 @@ function HardwarePathsLab({ locale }: { locale: Locale }) {
         {selectedFile && (
           <div
             aria-live="polite"
-            className="flex flex-col justify-between gap-3 rounded-xl border border-accent/35 bg-accent/5 p-4"
+            className="flex flex-col justify-between gap-3 rounded-xl border border-accent/35 bg-surface-accent-tint p-4"
           >
             <div className="space-y-3">
               <div>
@@ -548,7 +548,7 @@ function InternetSimulatorLab({ locale }: { locale: Locale }) {
         <div className="rounded-xl border border-border-subtle bg-bg-surface p-4 text-xs sm:text-sm">
           {cacheVersion === "v1_cache" ? (
             <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-status-warning/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-status-warning-text">
+              <span className="inline-flex rounded-full border border-badge-warning-border bg-badge-warning-bg px-2.5 py-0.5 font-mono text-[11px] font-bold text-badge-warning-text">
                 {locale === "es" ? "Copia vieja (caché v1)" : "Stale copy (cache v1)"}
               </span>
               <div className="rounded-lg bg-slate-200 px-3 py-2 font-semibold text-slate-700">
@@ -559,7 +559,7 @@ function InternetSimulatorLab({ locale }: { locale: Locale }) {
             </div>
           ) : (
             <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-status-success/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-status-success-text">
+              <span className="inline-flex rounded-full border border-badge-success-border bg-badge-success-bg px-2.5 py-0.5 font-mono text-[11px] font-bold text-badge-success-text">
                 {locale === "es" ? "Versión fresca (v2)" : "Fresh copy (v2)"}
               </span>
               <div className="rounded-lg bg-accent-solid px-3 py-2 font-semibold text-accent-foreground">
@@ -1564,8 +1564,8 @@ function UxPwaLab({ locale }: { locale: Locale }) {
             </span>
             <p className="text-xs text-text-secondary">
               {locale === "es"
-                ? "Blanco sobre verde intenso (5.4:1) · alto 44 px."
-                : "White on deep teal (5.4:1) · 44 px tall."}
+                ? "Alto contraste (>= 5.5:1) · alto 44 px."
+                : "High contrast (>= 5.5:1) · 44 px tall."}
             </p>
           </div>
           <span className="studio-btn-3d inline-flex min-h-11 items-center rounded-xl px-5 text-sm font-bold">
@@ -1783,7 +1783,7 @@ function ProjectMapLab({ locale }: { locale: Locale }) {
                 onClick={() => setSelectedLayer(layer)}
                 className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
                   selectedLayer === layer
-                    ? "border-accent bg-accent/15 text-accent-text"
+                    ? "border-accent bg-surface-accent-tint text-accent-text"
                     : "border-border-subtle bg-bg-surface text-text-primary hover:border-accent/50"
                 }`}
               >
@@ -1798,7 +1798,7 @@ function ProjectMapLab({ locale }: { locale: Locale }) {
 
           <div
             aria-live="polite"
-            className="flex flex-col justify-between gap-3 rounded-xl border border-accent/35 bg-accent/5 p-4"
+            className="flex flex-col justify-between gap-3 rounded-xl border border-accent/35 bg-surface-accent-tint p-4"
           >
             <div>
               <code className="rounded bg-accent-solid px-2 py-0.5 font-mono text-xs font-bold text-accent-foreground">

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { handleTutorRequest } from "@/lib/ai/service";
+import {
+  handleTutorRequest,
+  type PersistentDailyQuotaConsumeContext,
+  type PersistentDailyQuotaConsumeResult,
+} from "@/lib/ai/service";
 import { createSupabaseServerClient } from "@/lib/auth/server";
 import { isSupabaseConfigured } from "@/lib/auth/supabase-config";
 
@@ -34,6 +38,44 @@ function getUtcDateKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function isMissingTutorUsageRpcError(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (error.code === "PGRST202" || error.code === "42883") {
+    return true;
+  }
+  const msg = typeof error.message === "string" ? error.message : "";
+  return (
+    /consume_tutor_usage/i.test(msg) &&
+    /(not found|does not exist|schema cache)/i.test(msg)
+  );
+}
+
+function parseConsumeTutorUsageRow(
+  data: unknown,
+): PersistentDailyQuotaConsumeResult | null {
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || typeof row !== "object") {
+    return null;
+  }
+  const record = row as Record<string, unknown>;
+  if (
+    typeof record.allowed !== "boolean" ||
+    typeof record.requests_count !== "number" ||
+    typeof record.daily_limit !== "number" ||
+    typeof record.remaining_daily !== "number"
+  ) {
+    return null;
+  }
+  return {
+    allowed: record.allowed,
+    requestsCount: record.requests_count,
+    dailyLimit: record.daily_limit,
+    remainingDaily: record.remaining_daily,
+  };
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   let rawBody: unknown;
   try {
@@ -65,40 +107,93 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
   }
 
-  // Read persistent daily usage BEFORE invoking external provider
+  // Enforce persistent daily usage atomically via RPC `consume_tutor_usage`
+  // (migration 002), falling back to legacy SELECT+upsert if 002 is not yet applied.
   const usageDate = getUtcDateKey();
-  let prevCount = 0;
-  let prevTokens = 0;
-  let externalDailyCount: number | undefined;
+  const quotaState: {
+    mode: "none" | "rpc" | "legacy";
+    legacyPrevCount: number;
+    legacyPrevTokens: number;
+  } = {
+    mode: "none",
+    legacyPrevCount: 0,
+    legacyPrevTokens: 0,
+  };
 
-  if (supabaseClient && authenticatedUserId) {
-    try {
-      const existing = await supabaseClient
-        .from("tutor_usage")
-        .select("requests_count, tokens_estimated")
-        .eq("user_id", authenticatedUserId)
-        .eq("usage_date", usageDate)
-        .maybeSingle();
+  const consumePersistentDailyQuota =
+    supabaseClient && authenticatedUserId
+      ? async ({
+          request: validatedRequest,
+          limits,
+          estimatedTokens,
+        }: PersistentDailyQuotaConsumeContext): Promise<PersistentDailyQuotaConsumeResult | null> => {
+          if (!supabaseClient || !authenticatedUserId) {
+            return null;
+          }
 
-      if (typeof existing.data?.requests_count === "number") {
-        prevCount = existing.data.requests_count;
-      }
-      if (typeof existing.data?.tokens_estimated === "number") {
-        prevTokens = existing.data.tokens_estimated;
-      }
-      externalDailyCount = prevCount;
-    } catch {
-      // Fall back to in-memory limiter when persistent read is unavailable
-    }
-  }
+          try {
+            const { data, error } = await supabaseClient.rpc(
+              "consume_tutor_usage",
+              {
+                p_daily_limit: limits.dailyFreeTierLimit,
+                p_tokens_estimated: estimatedTokens,
+                p_last_lesson_id: validatedRequest.lessonId,
+                p_last_mode: validatedRequest.mode,
+              },
+            );
+
+            if (!error) {
+              const parsed = parseConsumeTutorUsageRow(data);
+              if (parsed) {
+                quotaState.mode = "rpc";
+                return parsed;
+              }
+              return null;
+            }
+
+            if (isMissingTutorUsageRpcError(error)) {
+              quotaState.mode = "legacy";
+              const existing = await supabaseClient
+                .from("tutor_usage")
+                .select("requests_count, tokens_estimated")
+                .eq("user_id", authenticatedUserId)
+                .eq("usage_date", usageDate)
+                .maybeSingle();
+
+              if (typeof existing.data?.requests_count === "number") {
+                quotaState.legacyPrevCount = existing.data.requests_count;
+              }
+              if (typeof existing.data?.tokens_estimated === "number") {
+                quotaState.legacyPrevTokens = existing.data.tokens_estimated;
+              }
+
+              if (quotaState.legacyPrevCount >= limits.dailyFreeTierLimit) {
+                return {
+                  allowed: false,
+                  requestsCount: quotaState.legacyPrevCount,
+                  dailyLimit: limits.dailyFreeTierLimit,
+                  remainingDaily: 0,
+                };
+              }
+              return null;
+            }
+
+            return null;
+          } catch {
+            // Fall back to in-memory limiter when persistent check is unavailable
+            return null;
+          }
+        }
+      : undefined;
 
   const handled = await handleTutorRequest(rawBody, {
     clientKey,
     allowExternalProvider: supabaseEnabled ? Boolean(authenticatedUserId) : true,
-    externalDailyCount,
+    consumePersistentDailyQuota,
   });
 
   if (
+    quotaState.mode === "legacy" &&
     supabaseClient &&
     authenticatedUserId &&
     handled.httpStatus >= 200 &&
@@ -129,8 +224,8 @@ export async function POST(request: Request): Promise<NextResponse> {
         {
           user_id: authenticatedUserId,
           usage_date: usageDate,
-          requests_count: prevCount + 1,
-          tokens_estimated: prevTokens + estimatedTokens,
+          requests_count: quotaState.legacyPrevCount + 1,
+          tokens_estimated: quotaState.legacyPrevTokens + estimatedTokens,
           last_lesson_id: lastLessonId,
           last_mode: lastMode,
         },

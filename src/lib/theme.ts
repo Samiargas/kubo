@@ -7,6 +7,17 @@ export const THEME_COLORS: Readonly<Record<ResolvedTheme, string>> = {
   dark: "#0b1412",
 };
 
+/**
+ * Primary accent surface/foreground pairs kept aligned with `src/app/globals.css`
+ * (WCAG AA/AAA: 5.50:1 light, 9.20:1 dark).
+ */
+export const THEME_ACCENT_CONTRAST: Readonly<
+  Record<ResolvedTheme, { background: string; foreground: string }>
+> = {
+  light: { background: "#0f766e", foreground: "#ffffff" },
+  dark: { background: "#2dd4bf", foreground: "#0f172a" },
+};
+
 export function resolveTheme(
   preference: ThemePreference,
   prefersDark: boolean,

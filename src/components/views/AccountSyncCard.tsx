@@ -117,7 +117,8 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
     syncStatus === "syncing"
       ? {
           label: locale === "es" ? "Sincronizando..." : "Syncing...",
-          className: "bg-accent/15 text-accent-text border-accent/30",
+          className:
+            "bg-badge-accent-bg text-badge-accent-text border-badge-accent-border",
           Icon: Loader2,
           spin: true,
         }
@@ -125,7 +126,7 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
         ? {
             label: locale === "es" ? "Sincronizado" : "Synced",
             className:
-              "bg-status-success/15 text-status-success-text border-status-success/35",
+              "bg-badge-success-bg text-badge-success-text border-badge-success-border",
             Icon: CheckCircle2,
             spin: false,
           }
@@ -136,7 +137,7 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
                   ? "Pendiente de conexión"
                   : "Pending connection",
               className:
-                "bg-status-warning/15 text-status-warning-text border-status-warning/35",
+                "bg-badge-warning-bg text-badge-warning-text border-badge-warning-border",
               Icon: CloudOff,
               spin: false,
             }
@@ -147,7 +148,7 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
                     ? "Error de sincronización"
                     : "Sync error",
                 className:
-                  "bg-status-error/15 text-status-error-text border-status-error/35",
+                  "bg-badge-error-bg text-badge-error-text border-badge-error-border",
                 Icon: CloudOff,
                 spin: false,
               }
