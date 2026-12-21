@@ -3,10 +3,10 @@ import { THEME_COLORS } from "@/lib/theme";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "CodeLearn PWA",
-    short_name: "CodeLearn",
+    name: "Kubo",
+    short_name: "Kubo",
     description:
-      "Plataforma offline-first para aprender programación de forma interactiva.",
+      "Kubo — Código que encaja. Plataforma offline-first para aprender programación de forma interactiva.",
     start_url: "/",
     scope: "/",
     display: "standalone",

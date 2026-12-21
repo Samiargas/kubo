@@ -21,6 +21,7 @@ import type { ReactNode } from "react";
 import type { ThemePreference } from "@/lib/contracts";
 import { useAppPreferences } from "./AppPreferencesProvider";
 import { useAuthSync } from "./AuthSyncProvider";
+import { KuboLogoMark } from "./KuboLogo";
 import { OfflineBanner } from "./OfflineBanner";
 
 interface NavItem {
@@ -167,13 +168,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Brand */}
           <Link
             href="/"
-            className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-lg py-1 pr-1 text-text-primary transition-colors hover:text-accent-text"
+            className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-xl py-1 pr-1 text-text-primary transition-colors hover:text-accent-text"
           >
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-text">
-              <Code2 className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="truncate text-sm font-bold tracking-tight sm:text-base">
-              CodeLearn
+            <KuboLogoMark size="sm" />
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-sm font-bold tracking-tight sm:text-base">
+                Kubo
+              </span>
+              <span className="hidden truncate text-[10px] font-medium text-text-secondary sm:block">
+                {locale === "es"
+                  ? "Código que encaja."
+                  : "Code that fits together."}
+              </span>
             </span>
           </Link>
 

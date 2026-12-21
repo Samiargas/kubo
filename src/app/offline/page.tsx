@@ -5,7 +5,7 @@ import { OfflineRetryButton } from "./OfflineRetryButton";
 
 export const metadata: Metadata = {
   title: "Sin conexión",
-  description: "Modo sin conexión de CodeLearn PWA.",
+  description: "Modo sin conexión de Kubo — Código que encaja.",
 };
 
 export default function OfflinePage() {

@@ -803,7 +803,7 @@ export function ProgressSettingsView({
                 style={{ fontSize: "var(--code-font-size)" }}
                 className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface px-3 py-2 font-mono text-text-primary"
               >
-                <code>{`console.log("Hola CodeLearn");`}</code>
+                <code>{`console.log("Hola Kubo");`}</code>
               </pre>
             </div>
           </div>

@@ -4,17 +4,17 @@ import { THEME_COLORS } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  applicationName: "CodeLearn PWA",
+  applicationName: "Kubo",
   title: {
-    default: "CodeLearn PWA",
-    template: "%s | CodeLearn PWA",
+    default: "Kubo — Código que encaja.",
+    template: "%s | Kubo",
   },
   description:
-    "Plataforma PWA offline-first para aprender programación por paquetes de lenguaje.",
+    "Kubo — Código que encaja. Plataforma PWA offline-first para aprender programación paso a paso.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "CodeLearn PWA",
+    title: "Kubo",
   },
   formatDetection: {
     telephone: false,

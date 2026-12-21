@@ -31,6 +31,7 @@ import {
 } from "react";
 import {
   DESKTOP_NAV_ITEMS,
+  KuboLogoMark,
   OfflineBanner,
   useAppPreferences,
 } from "@/components/shell";
@@ -667,10 +668,10 @@ export function LessonWorkspace({
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Link
             href="/"
-            aria-label={locale === "es" ? "Inicio CodeLearn" : "CodeLearn Home"}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent transition-colors hover:bg-accent hover:text-accent-foreground"
+            aria-label={locale === "es" ? "Inicio Kubo" : "Kubo Home"}
+            className="inline-flex shrink-0 items-center justify-center rounded-xl transition-transform hover:scale-105"
           >
-            <Code2 className="h-4 w-4" aria-hidden="true" />
+            <KuboLogoMark size="sm" />
           </Link>
 
           <div className="min-w-0 flex-1">

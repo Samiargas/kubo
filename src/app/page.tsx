@@ -3,9 +3,11 @@ import { LearningPathView } from "@/components/views";
 import { getAllUniversalLessons } from "@/lib/content/universal-lessons";
 
 export const metadata: Metadata = {
-  title: "Ruta de aprendizaje",
+  title: {
+    absolute: "Kubo — Código que encaja.",
+  },
   description:
-    "Mapa visual de las 5 lecciones semilla universales con avance guardado en IndexedDB.",
+    "Kubo — Código que encaja. Mapa visual de lecciones universales y fundamentos de programación con avance guardado en IndexedDB.",
 };
 
 export default function HomePage() {
