@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProgressSettingsView } from "@/components/views";
+import { getAllFundamentalsModules } from "@/content/fundamentals-guide";
 import { getAllUniversalLessons } from "@/lib/content/universal-lessons";
 
 export const metadata: Metadata = {
@@ -10,5 +11,11 @@ export const metadata: Metadata = {
 
 export default function ProgressPage() {
   const lessons = getAllUniversalLessons();
-  return <ProgressSettingsView lessons={lessons} />;
+  const fundamentalsModules = getAllFundamentalsModules();
+  return (
+    <ProgressSettingsView
+      lessons={lessons}
+      fundamentalsModules={fundamentalsModules}
+    />
+  );
 }

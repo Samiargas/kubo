@@ -4,6 +4,10 @@ import { fileURLToPath } from "node:url";
 import { Worker as NodeWorker } from "node:worker_threads";
 
 import {
+  FUNDAMENTALS_GUIDE,
+  FundamentalsGuideSchema,
+} from "@/content/fundamentals-guide";
+import {
   type TestCase,
   type UniversalLesson,
   UniversalLessonSchema,
@@ -255,6 +259,20 @@ async function main(): Promise<void> {
   console.log(
     `\nResumen: ${validatedLessons.length}/${jsonFiles.length} lecciones válidas en Zod, ${passedTestCases}/${totalTestCases} testCases JS aprobados.`,
   );
+
+  // Validate structured Fundamentals guide (12 ordered bilingual modules)
+  const parsedFundamentals =
+    FundamentalsGuideSchema.safeParse(FUNDAMENTALS_GUIDE);
+  if (!parsedFundamentals.success) {
+    errorCount += 1;
+    console.error(
+      `[FAIL] src/content/fundamentals-guide.ts: error de esquema Zod:\n${formatZodIssues(parsedFundamentals.error.issues)}`,
+    );
+  } else {
+    console.log(
+      `[OK] src/content/fundamentals-guide.ts (${parsedFundamentals.data.length}/${parsedFundamentals.data.length} módulos válidos en Zod)`,
+    );
+  }
 
   if (errorCount > 0) {
     process.exitCode = 1;

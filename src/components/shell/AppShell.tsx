@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  BookOpen,
   Code2,
   Compass,
   Globe,
@@ -18,13 +19,29 @@ import { useAppPreferences } from "./AppPreferencesProvider";
 import { OfflineBanner } from "./OfflineBanner";
 
 interface NavItem {
-  href: "/" | "/practice" | "/explore" | "/progress";
+  href: "/" | "/fundamentals" | "/practice" | "/explore" | "/progress";
   label: { es: string; en: string };
   Icon: typeof MapIcon;
 }
 
 export const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: { es: "Ruta", en: "Path" }, Icon: MapIcon },
+  { href: "/practice", label: { es: "Práctica", en: "Practice" }, Icon: Code2 },
+  { href: "/explore", label: { es: "Explorar", en: "Explore" }, Icon: Compass },
+  {
+    href: "/progress",
+    label: { es: "Progreso", en: "Progress" },
+    Icon: BarChart3,
+  },
+];
+
+export const DESKTOP_NAV_ITEMS: readonly NavItem[] = [
+  { href: "/", label: { es: "Ruta", en: "Path" }, Icon: MapIcon },
+  {
+    href: "/fundamentals",
+    label: { es: "Fundamentos", en: "Fundamentals" },
+    Icon: BookOpen,
+  },
   { href: "/practice", label: { es: "Práctica", en: "Practice" }, Icon: Code2 },
   { href: "/explore", label: { es: "Explorar", en: "Explore" }, Icon: Compass },
   {
@@ -104,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             }
             className="hidden items-center gap-1 lg:flex"
           >
-            {MAIN_NAV_ITEMS.map(({ href, label, Icon }) => {
+            {DESKTOP_NAV_ITEMS.map(({ href, label, Icon }) => {
               const active = isNavItemActive(pathname, href);
               return (
                 <Link

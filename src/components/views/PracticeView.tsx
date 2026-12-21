@@ -30,6 +30,7 @@ import {
 } from "react";
 import { AppShell, useAppPreferences } from "@/components/shell";
 import { CodeEditorSkeleton } from "@/components/workspace/WorkspaceSkeletons";
+import { getFundamentalsSandboxPreset } from "@/content/fundamentals-guide";
 import type {
   ExecutionResult,
   LessonDraft,
@@ -191,6 +192,8 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
   );
   const searchParams = useSearchParams();
   const requestedLang = searchParams.get("lang");
+  const requestedPreset = searchParams.get("preset");
+  const queryScopeKey = `${requestedLang ?? ""}::${requestedPreset ?? ""}`;
 
   const packsById = useMemo(
     () => new Map(packs.map((pack) => [pack.language_id, pack])),
@@ -208,21 +211,57 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
   }, [requestedLang, packsById, packs]);
 
   const [manualSelection, setManualSelection] = useState<{
-    forQuery: string | null;
+    forQuery: string;
     langId: string;
   } | null>(null);
+  const [dismissedPresetScope, setDismissedPresetScope] = useState<string | null>(
+    null,
+  );
+  const [savedDraftForLang, setSavedDraftForLang] = useState<string | null>(
+    null,
+  );
+
   const selectedLangId =
     manualSelection &&
-    manualSelection.forQuery === requestedLang &&
+    manualSelection.forQuery === queryScopeKey &&
     packsById.has(manualSelection.langId)
       ? manualSelection.langId
       : initialLang;
+
+  const presetCandidate = useMemo(
+    () =>
+      requestedPreset
+        ? getFundamentalsSandboxPreset(requestedPreset, selectedLangId)
+        : null,
+    [requestedPreset, selectedLangId],
+  );
+  const isPresetActive =
+    presetCandidate !== null &&
+    dismissedPresetScope !== queryScopeKey &&
+    manualSelection?.forQuery !== queryScopeKey;
+
   const [progressList, setProgressList] = useState<LessonProgress[]>([]);
   const [drafts, setDrafts] = useState<LessonDraft[]>([]);
-  const [sandboxCode, setSandboxCode] = useState<string>(
-    () => getLanguageCatalogEntry(initialLang).sandboxStarter,
-  );
-  const [stdin, setStdin] = useState<string>("");
+  const [sandboxCode, setSandboxCode] = useState<string>(() => {
+    if (requestedPreset) {
+      const initialPreset = getFundamentalsSandboxPreset(
+        requestedPreset,
+        initialLang,
+      );
+      if (initialPreset) return initialPreset.code;
+    }
+    return getLanguageCatalogEntry(initialLang).sandboxStarter;
+  });
+  const [stdin, setStdin] = useState<string>(() => {
+    if (requestedPreset) {
+      const initialPreset = getFundamentalsSandboxPreset(
+        requestedPreset,
+        initialLang,
+      );
+      if (initialPreset) return initialPreset.stdin;
+    }
+    return "";
+  });
   const [draftLoadedFor, setDraftLoadedFor] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
     "idle",
@@ -287,7 +326,8 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
     };
   }, []);
 
-  // Load isolated sandbox draft (`sandbox::<lang>`) whenever language changes
+  // Load isolated sandbox draft (`sandbox::<lang>`) whenever language changes.
+  // When a Fundamentals preset is active, keep the saved draft untouched.
   useEffect(() => {
     if (!activePack) return;
     let active = true;
@@ -300,11 +340,24 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
         const repo = getProgressRepository();
         const savedDraft = await repo.getDraft(sandboxKey);
         if (!active) return;
-        setSandboxCode(savedDraft?.code ?? starter);
-        setSaveState(savedDraft ? "saved" : "idle");
+        setSavedDraftForLang(savedDraft?.code ?? null);
+        if (isPresetActive && presetCandidate) {
+          setSandboxCode(presetCandidate.code);
+          setStdin(presetCandidate.stdin);
+          setSaveState("idle");
+        } else {
+          setSandboxCode(savedDraft?.code ?? starter);
+          setSaveState(savedDraft ? "saved" : "idle");
+        }
       } catch {
         if (!active) return;
-        setSandboxCode(starter);
+        setSavedDraftForLang(null);
+        if (isPresetActive && presetCandidate) {
+          setSandboxCode(presetCandidate.code);
+          setStdin(presetCandidate.stdin);
+        } else {
+          setSandboxCode(starter);
+        }
         setSaveState("idle");
       } finally {
         if (active) {
@@ -322,7 +375,7 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
     return () => {
       active = false;
     };
-  }, [activePack]);
+  }, [activePack, isPresetActive, presetCandidate]);
 
   useEffect(() => {
     return () => {
@@ -360,15 +413,23 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
   const handleCodeChange = useCallback(
     (nextCode: string) => {
       setSandboxCode(nextCode);
-      if (activePack) {
+      if (activePack && !isPresetActive) {
         scheduleSandboxSave(activePack, nextCode);
       }
     },
-    [activePack, scheduleSandboxSave],
+    [activePack, isPresetActive, scheduleSandboxSave],
   );
 
   const handleResetTemplate = useCallback(() => {
     if (!activePack) return;
+    if (isPresetActive && presetCandidate) {
+      setSandboxCode(presetCandidate.code);
+      setStdin(presetCandidate.stdin);
+      setResult(null);
+      setPreview(undefined);
+      setHonestNotice(undefined);
+      return;
+    }
     const starter = getLanguageCatalogEntry(
       activePack.language_id,
     ).sandboxStarter;
@@ -377,14 +438,28 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
     setResult(null);
     setPreview(undefined);
     setHonestNotice(undefined);
-  }, [activePack, scheduleSandboxSave]);
+  }, [activePack, isPresetActive, presetCandidate, scheduleSandboxSave]);
+
+  const handleExitPreset = useCallback(() => {
+    if (!activePack) return;
+    const starter = getLanguageCatalogEntry(
+      activePack.language_id,
+    ).sandboxStarter;
+    setDismissedPresetScope(queryScopeKey);
+    setSandboxCode(savedDraftForLang ?? starter);
+    setStdin("");
+    setSaveState(savedDraftForLang !== null ? "saved" : "idle");
+    setResult(null);
+    setPreview(undefined);
+    setHonestNotice(undefined);
+  }, [activePack, queryScopeKey, savedDraftForLang]);
 
   const handleSelectLanguage = (langId: string) => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    setManualSelection({ forQuery: requestedLang, langId });
+    setManualSelection({ forQuery: queryScopeKey, langId });
   };
 
   const handleExecute = useCallback(async () => {
@@ -432,7 +507,12 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
       const response = await engine.execute({
         language_id: activePack.language_id,
         code: sandboxCode,
-        lesson_id: makeSandboxDraftKey(activePack.language_id),
+        lesson_id:
+          isPresetActive && presetCandidate
+            ? makeSandboxDraftKey(
+                `preset::${presetCandidate.module.id}::${activePack.language_id}`,
+              )
+            : makeSandboxDraftKey(activePack.language_id),
         stdin,
         bypassCache: true,
       });
@@ -444,7 +524,7 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
     } finally {
       setIsRunning(false);
     }
-  }, [activePack, isRunning, sandboxCode, stdin]);
+  }, [activePack, isPresetActive, isRunning, presetCandidate, sandboxCode, stdin]);
 
   return (
     <AppShell>
@@ -785,6 +865,56 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
               </dl>
             </div>
 
+            {/* Fundamentals Preset Banner (keeps saved sandbox draft untouched) */}
+            {isPresetActive && presetCandidate && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex flex-col gap-3 rounded-xl border border-accent/40 bg-accent/8 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="font-semibold text-accent-text">
+                    {locale === "es"
+                      ? `Ejemplo cargado desde Fundamentos · Módulo ${presetCandidate.module.order}: ${presetCandidate.module.title.es}`
+                      : `Example loaded from Fundamentals · Module ${presetCandidate.module.order}: ${presetCandidate.module.title.en}`}
+                  </p>
+                  <p className="text-text-secondary">
+                    {savedDraftForLang !== null
+                      ? locale === "es"
+                        ? "Tu borrador guardado en este lenguaje sigue intacto en IndexedDB."
+                        : "Your saved draft for this language remains untouched in IndexedDB."
+                      : locale === "es"
+                        ? "Los cambios en este ejemplo no sobrescriben tu borrador del sandbox."
+                        : "Edits to this example do not overwrite your sandbox draft."}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExitPreset}
+                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border-subtle bg-bg-surface px-3 py-1.5 font-semibold text-text-primary transition-colors hover:border-accent"
+                  >
+                    {savedDraftForLang !== null
+                      ? locale === "es"
+                        ? "Volver a mi borrador"
+                        : "Back to my draft"
+                      : locale === "es"
+                        ? "Salir del ejemplo"
+                        : "Exit example"}
+                  </button>
+                  <Link
+                    href={`/fundamentals?module=${presetCandidate.module.id}`}
+                    className="inline-flex min-h-9 items-center justify-center rounded-lg bg-accent-solid px-3 py-1.5 font-semibold text-accent-foreground transition-opacity hover:opacity-95"
+                  >
+                    {locale === "es"
+                      ? "Volver a Fundamentos"
+                      : "Back to Fundamentals"}
+                  </Link>
+                </div>
+              </div>
+            )}
+
             {/* Editor utility bar */}
             <div className="overflow-hidden rounded-xl border border-border-subtle">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-bg-elevated/70 px-3 py-2 text-[11px]">
@@ -797,17 +927,21 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
                     aria-live="polite"
                   >
                     <Database className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    {saveState === "saving"
+                    {isPresetActive
                       ? locale === "es"
-                        ? "Guardando borrador..."
-                        : "Saving draft..."
-                      : saveState === "saved"
+                        ? "Ejemplo de Fundamentos (borrador guardado intacto)"
+                        : "Fundamentals example (saved draft intact)"
+                      : saveState === "saving"
                         ? locale === "es"
-                          ? "Borrador aislado guardado"
-                          : "Isolated draft saved"
-                        : locale === "es"
-                          ? "Plantilla inicial"
-                          : "Starter template"}
+                          ? "Guardando borrador..."
+                          : "Saving draft..."
+                        : saveState === "saved"
+                          ? locale === "es"
+                            ? "Borrador aislado guardado"
+                            : "Isolated draft saved"
+                          : locale === "es"
+                            ? "Plantilla inicial"
+                            : "Starter template"}
                   </span>
                 </div>
 
@@ -818,7 +952,13 @@ export function PracticeView({ lessons, packs }: PracticeViewProps) {
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   <span>
-                    {locale === "es" ? "Restaurar plantilla" : "Reset template"}
+                    {isPresetActive
+                      ? locale === "es"
+                        ? "Restaurar ejemplo"
+                        : "Reset example"
+                      : locale === "es"
+                        ? "Restaurar plantilla"
+                        : "Reset template"}
                   </span>
                 </button>
               </div>

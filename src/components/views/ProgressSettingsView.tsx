@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   CalendarDays,
   CheckCircle2,
   Database,
@@ -26,6 +27,10 @@ import {
   useState,
 } from "react";
 import { AppShell, useAppPreferences } from "@/components/shell";
+import {
+  type FundamentalsModule,
+  getAllFundamentalsModules,
+} from "@/content/fundamentals-guide";
 import type {
   FontSizePreference,
   LessonDraft,
@@ -35,6 +40,7 @@ import type {
   UniversalLesson,
 } from "@/lib/contracts";
 import {
+  calculateFundamentalsStats,
   calculateLocalActivityStats,
   exportRepositoryBackup,
   getLessonDisplayStatus,
@@ -48,6 +54,7 @@ import { THEME_COLORS } from "@/lib/theme";
 
 interface ProgressSettingsViewProps {
   lessons: readonly UniversalLesson[];
+  fundamentalsModules?: readonly FundamentalsModule[];
 }
 
 const FONT_SIZE_OPTIONS: ReadonlyArray<{
@@ -82,7 +89,10 @@ function formatShortDayLabel(dateKey: string, locale: Locale): string {
   }).format(date);
 }
 
-export function ProgressSettingsView({ lessons }: ProgressSettingsViewProps) {
+export function ProgressSettingsView({
+  lessons,
+  fundamentalsModules = getAllFundamentalsModules(),
+}: ProgressSettingsViewProps) {
   const {
     preferences,
     resolvedTheme,
@@ -167,6 +177,15 @@ export function ProgressSettingsView({ lessons }: ProgressSettingsViewProps) {
   const progressByLesson = useMemo(
     () => new Map(progressList.map((item) => [item.lessonId, item])),
     [progressList],
+  );
+
+  const fundamentalsStats = useMemo(
+    () =>
+      calculateFundamentalsStats(
+        fundamentalsModules.map((mod) => mod.id),
+        progressList,
+      ),
+    [fundamentalsModules, progressList],
   );
 
   const handleExport = async () => {
@@ -500,6 +519,92 @@ export function ProgressSettingsView({ lessons }: ProgressSettingsViewProps) {
                           locale === "es"
                             ? `Abrir lección ${lesson.order}`
                             : `Open lesson ${lesson.order}`
+                        }
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated text-text-primary hover:border-accent hover:text-accent-text"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          {/* Fundamentals breakdown */}
+          <div className="rounded-2xl border border-border-subtle bg-bg-surface p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen
+                  className="h-4 w-4 shrink-0 text-accent-text"
+                  aria-hidden="true"
+                />
+                <h3 className="text-sm font-bold text-text-primary">
+                  {locale === "es"
+                    ? "Fundamentos del lenguaje"
+                    : "Language fundamentals"}
+                </h3>
+              </div>
+              <span className="font-mono text-xs font-bold text-text-primary">
+                {fundamentalsStats.completedCount}/
+                {fundamentalsStats.totalModules} (
+                {fundamentalsStats.completionPercent}%)
+              </span>
+            </div>
+
+            <div
+              role="progressbar"
+              aria-valuenow={fundamentalsStats.completionPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={
+                locale === "es"
+                  ? "Porcentaje de módulos de fundamentos completados"
+                  : "Percentage of fundamentals modules completed"
+              }
+              className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-bg-elevated"
+            >
+              <div
+                style={{ width: `${fundamentalsStats.completionPercent}%` }}
+                className="h-full rounded-full bg-status-success transition-all duration-300"
+              />
+            </div>
+
+            <ul className="mt-3 divide-y divide-border-subtle">
+              {fundamentalsModules.map((mod) => {
+                const isDone = fundamentalsStats.completedIds.has(mod.id);
+                return (
+                  <li
+                    key={mod.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                  >
+                    <Link
+                      href={`/fundamentals?module=${mod.id}`}
+                      className="min-w-0 flex-1 text-xs font-semibold text-text-primary hover:text-accent-text hover:underline sm:text-sm"
+                    >
+                      {mod.order}. {mod.title[locale]}
+                    </Link>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          isDone
+                            ? "bg-status-success/15 text-status-success-text"
+                            : "bg-bg-elevated text-text-secondary"
+                        }`}
+                      >
+                        {isDone
+                          ? locale === "es"
+                            ? "Completado"
+                            : "Completed"
+                          : locale === "es"
+                            ? "Pendiente"
+                            : "Pending"}
+                      </span>
+                      <Link
+                        href={`/fundamentals?module=${mod.id}`}
+                        aria-label={
+                          locale === "es"
+                            ? `Abrir módulo ${mod.order}`
+                            : `Open module ${mod.order}`
                         }
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated text-text-primary hover:border-accent hover:text-accent-text"
                       >

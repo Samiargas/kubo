@@ -30,7 +30,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  MAIN_NAV_ITEMS,
+  DESKTOP_NAV_ITEMS,
   OfflineBanner,
   useAppPreferences,
 } from "@/components/shell";
@@ -694,7 +694,7 @@ export function LessonWorkspace({
             }
             className="hidden items-center gap-1 pr-1 xl:flex"
           >
-            {MAIN_NAV_ITEMS.map(({ href, label }) => {
+            {DESKTOP_NAV_ITEMS.map(({ href, label }) => {
               const isRuta = href === "/";
               return (
                 <Link

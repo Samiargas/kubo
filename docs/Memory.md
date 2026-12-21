@@ -64,3 +64,62 @@ La aplicación está conectada de extremo a extremo alrededor de las 4 rutas pri
 - `npx tsc --noEmit`: **exit 0** (sin errores en modo estricto).
 - `npm run lint`: **exit 0** (sin errores ni advertencias).
 - `npm run build`: **exit 0** (compilación Webpack con Serwist generando `public/sw.js` y rutas prerenderizadas `/`, `/practice`, `/explore`, `/progress`, `/offline`, `/manifest.webmanifest` y 15 paths SSG de `/learn/[lessonId]`).
+
+---
+
+## Fase: Fundamentos del lenguaje (`/fundamentals`) (Completada — 2026-12-20)
+
+### Lo construido
+1. **Contenido estructurado y validado con Zod (`src/content/fundamentals-guide.ts`)**:
+   - 9 módulos bilingües (`es`/`en`) ordenados desde cero hasta bases profesionales (`symbols-map`, `variables-types`, `operators-logic`, `decisions-conditionals`, `loops-iteration`, `collections-indexing`, `functions-scope`, `reading-errors-tracebacks`, `how-languages-work`).
+   - El módulo 1 cubre con tokens clicables los 9 temas pedidos: `()`, `[]`, `{}`, `:`, `;`, `" "`, `=` vs `==`, comentarios (`#` / `//`) e indentación.
+   - Validación estricta con `FundamentalsGuideSchema` (IDs únicos, orden contiguo `1..9`, referencias de `tokenId` válidas dentro de `interactiveSnippet`, comparaciones para Python/JavaScript/Rust y presets ejecutables de Python/JavaScript).
+   - Sin dependencias de Node.js para reutilización segura en Server Components, Client Components y `node --test`.
+2. **Progreso local en IndexedDB (`src/lib/storage/fundamentals-progress.ts`)**:
+   - Persistido dentro del store existente `progress` bajo prefijo `fundamentals::*` y `packId: "fundamentals-guide"` (mantiene `CODELEARN_DB_VERSION = 1`).
+   - Compatible automáticamente con `exportRepositoryBackup`, `importRepositoryBackup` y `resetLearningProgress` sin distorsionar el conteo de lecciones universales, `attempts` ni `resolveContinueLesson`.
+3. **Interactividad en `/fundamentals` (`src/components/views/FundamentalsView.tsx` y `src/app/fundamentals/page.tsx`)**:
+   - Stepper de 9 módulos (barra lateral en escritorio y selector + chips rápidos en móvil desde 360 px) con botón «Marcar como completado» conectado a `IndexedDB`.
+   - **Inspector interactivo de símbolos / anatomía clicable**: tanto el código anotado como la tira de chips muestran qué es, para qué sirve, un ejemplo corto y el error más común.
+   - **Comparador multi-lenguaje**: pestañas (`Python` | `JavaScript` | `Rust`) o vista paralela con estado honesto (`local_on_demand`, `local_instant`, `server_sandbox`).
+   - **Conexión directa al sandbox**: enlaces «Probar este ejemplo» hacia `/practice?lang=python&preset=<moduleId>` y `/practice?lang=javascript&preset=<moduleId>`.
+4. **Integración en `/practice`, navegación, portada y `/progress`**:
+   - `PracticeView.tsx`: soporta `?lang=...&preset=<moduleId>` con banner informativo, ejecución aislada bajo clave `preset::*` y botones «Volver a mi borrador» / «Volver a Fundamentos» sin sobrescribir borradores `sandbox::<lang>`.
+   - `AppShell.tsx` y `LessonWorkspace.tsx`: barra superior de escritorio ampliada con **Fundamentos** (`DESKTOP_NAV_ITEMS`, 5 rutas); barra inferior móvil (`MAIN_NAV_ITEMS`) intacta en 4 columnas para mantener limpieza en 360 px.
+   - `LearningPathView.tsx`: tarjeta destacada «Empieza aquí: Fundamentos del lenguaje» con progreso `X/9`.
+   - `ProgressSettingsView.tsx` y `src/app/progress/page.tsx`: desglose de progreso de los 9 módulos de Fundamentos sincronizado con exportar/importar/reiniciar.
+5. **Pruebas y validación (`src/content/__tests__/fundamentals-guide.test.ts`, `package.json`, `scripts/validate-content.ts`)**:
+   - Pruebas unitarias del esquema Zod (casos válidos y negativos), cobertura de símbolos del Módulo 1, resolución de presets y helpers de progreso/respaldo/reinicio.
+   - `npm run validate:content` ahora también valida `FUNDAMENTALS_GUIDE` con `FundamentalsGuideSchema`.
+
+### Verificación final
+- `npm test`: **exit 0** (`57/57` pruebas aprobadas en `17` suites).
+- `npm run validate:content`: **exit 0** (`5/5` lecciones universales válidas en Zod, `24/24` `testCases` JS aprobados, `9/9` módulos de fundamentos válidos en Zod).
+- `npx tsc --noEmit`: **exit 0** (sin errores en modo estricto).
+- `npm run lint`: **exit 0** (sin errores ni advertencias).
+- `npm run build`: **exit 0** (compilación Webpack + Serwist con `/sw.js`, 25 páginas estáticas incluyendo `/fundamentals`).
+
+---
+
+## Ampliación: Fundamentos del lenguaje a 12 módulos (Completada — 2026-12-20)
+
+### Lo agregado
+1. **Esquema Zod con comparador discriminado (`src/content/fundamentals-guide.ts`)**:
+   - Ampliado `FundamentalsGuideSchema` de `min(9)` a `min(12)` con `FundamentalsComparatorSchema` (`"languages"` para módulos 1–10 y `"command_response"` para módulos 11–12), `FundamentalsSnippetLanguageSchema` (`python`, `javascript`, `rust`, `bash`, `http`) y `sandboxPresets` obligatorio solo en módulos de código.
+   - **Módulo 10 (`classes-objects`)**: molde vs. instancia, propiedades, métodos, `self`/`this` y cuándo usarlos, con comparador Python/JavaScript/Rust y presets ejecutables en Python y JavaScript.
+   - **Módulo 11 (`terminal-and-git`)**: navegación de carpetas (`pwd`, `ls`, `cd`), ejecución de scripts (`python`/`node`) y flujo Git (`status`, `add`, `commit`, `branch`, `merge`), con inspector clicable `bash` y comparador práctico comando vs. salida esperada (3 escenarios).
+   - **Módulo 12 (`frontend-backend-api-db`)**: arquitectura Frontend/Backend/API/base de datos, peticiones `GET`/`POST`, JSON, códigos `200`/`404`/`500` y variables `.env`, con inspector clicable `http` y comparador práctico petición/config vs. respuesta esperada (4 escenarios).
+   - `getFundamentalsSandboxPreset` ahora devuelve `null` de forma segura para los módulos 11 y 12.
+2. **Interfaz adaptada (`FundamentalsView.tsx`, `src/app/fundamentals/page.tsx`, `LearningPathView.tsx`)**:
+   - Contadores dinámicos `${modules.length}` (`12`) en encabezados y tarjeta destacada «Empieza aquí: Fundamentos del lenguaje».
+   - Nueva vista de comparador práctico comando/petición ↔ respuesta esperada con pestañas de escenarios, `statusBadge`, diseño responsivo 2 columnas (apilado limpio en 360 px) y nota honesta sobre límites de red/terminal en el sandbox del navegador.
+   - Corrección de narrowing TypeScript (`const langComparator = activeModule.comparator`) dentro de los closures de `FundamentalsView.tsx`.
+3. **Pruebas y validación (`src/content/__tests__/fundamentals-guide.test.ts`, `scripts/validate-content.ts`)**:
+   - Validación de los 12 módulos, cobertura de tokens de los módulos 1, 10, 11 y 12, casos negativos Zod (incluyendo módulo de código sin `sandboxPresets`), resolución de presets para módulos 1–10 y `null` para 11–12, y stats `1/12` (`8%`).
+
+### Verificación final
+- `npm test`: **exit 0** (`57/57` pruebas aprobadas en `17` suites).
+- `npm run validate:content`: **exit 0** (`5/5` lecciones universales válidas en Zod, `24/24` `testCases` JS aprobados, `12/12` módulos de fundamentos válidos en Zod).
+- `npx tsc --noEmit`: **exit 0** (sin errores en modo estricto).
+- `npm run lint`: **exit 0** (sin errores ni advertencias).
+- `npm run build`: **exit 0** (compilación Webpack + Serwist con `/sw.js`, 25 páginas estáticas incluyendo `/fundamentals`).

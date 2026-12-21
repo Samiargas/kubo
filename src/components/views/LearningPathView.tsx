@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   Binary,
+  BookOpen,
   CheckCircle2,
   Circle,
   Clock,
@@ -15,6 +16,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell, useAppPreferences } from "@/components/shell";
+import { getAllFundamentalsModules } from "@/content/fundamentals-guide";
 import type {
   InteractiveWidget,
   LessonDraft,
@@ -24,6 +26,7 @@ import type {
 } from "@/lib/contracts";
 import { getWidgetBadgeLabel } from "@/lib/content/language-catalog";
 import {
+  calculateFundamentalsStats,
   getLessonDisplayStatus,
   getProgressRepository,
   resolveContinueLesson,
@@ -150,6 +153,16 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
   const completionPercent =
     lessons.length > 0 ? Math.round((completedCount / lessons.length) * 100) : 0;
 
+  const fundamentalsModules = useMemo(() => getAllFundamentalsModules(), []);
+  const fundamentalsStats = useMemo(
+    () =>
+      calculateFundamentalsStats(
+        fundamentalsModules.map((mod) => mod.id),
+        progressList,
+      ),
+    [fundamentalsModules, progressList],
+  );
+
   return (
     <AppShell>
       <div className="space-y-8">
@@ -257,6 +270,91 @@ export function LearningPathView({ lessons }: LearningPathViewProps) {
                 </Link>
               </div>
             )}
+          </div>
+        </section>
+
+        {/* Featured card: Start here — Language fundamentals */}
+        <section
+          aria-labelledby="fundamentals-cta-heading"
+          className="rounded-2xl border border-accent/35 bg-accent/5 p-5 shadow-xs sm:p-6"
+        >
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0 max-w-2xl space-y-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-semibold text-accent-text">
+                <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {locale === "es"
+                    ? `Empieza aquí · ${fundamentalsModules.length} módulos guiados`
+                    : `Start here · ${fundamentalsModules.length} guided modules`}
+                </span>
+              </div>
+
+              <h2
+                id="fundamentals-cta-heading"
+                className="text-lg font-bold tracking-tight text-text-primary sm:text-xl"
+              >
+                {locale === "es"
+                  ? "Empieza aquí: Fundamentos del lenguaje"
+                  : "Start here: Language fundamentals"}
+              </h2>
+
+              <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
+                {locale === "es"
+                  ? "Desde símbolos (), [], {} hasta clases, terminal/Git y Frontend, Backend, APIs y bases de datos. Incluye inspector clicable y comparador práctico."
+                  : "From (), [], {} symbols through classes, terminal/Git, and Frontend, Backend, APIs, and databases. Includes a clickable inspector and practical comparator."}
+              </p>
+
+              <div className="max-w-sm pt-1">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-text-secondary">
+                  <span>
+                    {locale === "es"
+                      ? "Avance en Fundamentos"
+                      : "Fundamentals progress"}
+                  </span>
+                  <span className="font-mono font-semibold text-text-primary">
+                    {loaded
+                      ? locale === "es"
+                        ? `${fundamentalsStats.completedCount}/${fundamentalsStats.totalModules} módulos`
+                        : `${fundamentalsStats.completedCount}/${fundamentalsStats.totalModules} modules`
+                      : `—/${fundamentalsStats.totalModules}`}
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={fundamentalsStats.completionPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={
+                    locale === "es"
+                      ? "Porcentaje de módulos de fundamentos completados"
+                      : "Percentage of fundamentals modules completed"
+                  }
+                  className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-bg-surface"
+                >
+                  <div
+                    style={{ width: `${fundamentalsStats.completionPercent}%` }}
+                    className="h-full rounded-full bg-status-success transition-all duration-300"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <Link
+              href="/fundamentals"
+              className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-accent-solid px-5 py-2.5 text-sm font-semibold text-accent-foreground shadow-xs transition-opacity hover:opacity-95 md:w-auto"
+            >
+              <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {fundamentalsStats.completedCount > 0
+                  ? locale === "es"
+                    ? "Continuar Fundamentos"
+                    : "Continue Fundamentals"
+                  : locale === "es"
+                    ? "Abrir Fundamentos"
+                    : "Open Fundamentals"}
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </Link>
           </div>
         </section>
 

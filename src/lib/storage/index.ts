@@ -28,6 +28,19 @@ export {
   type UserPreferencesPatch,
 } from "./repository";
 export {
+  calculateFundamentalsStats,
+  extractFundamentalsModuleId,
+  FUNDAMENTALS_PACK_ID,
+  FUNDAMENTALS_PROGRESS_PREFIX,
+  getCompletedFundamentalsIds,
+  isFundamentalsProgressKey,
+  listCompletedFundamentalsIds,
+  makeFundamentalsProgressKey,
+  setFundamentalsModuleCompleted,
+  toggleFundamentalsModuleCompleted,
+  type FundamentalsProgressStats,
+} from "./fundamentals-progress";
+export {
   calculateLocalActivityStats,
   extractBaseLessonIdFromDraft,
   getLessonDisplayStatus,
