@@ -403,14 +403,19 @@ export function buildPyodideWorkerSource(): string {
       "XMLHttpRequest",
       "WebSocket",
       "EventSource",
-      "importScripts"
+      "importScripts",
+      "indexedDB",
+      "caches",
+      "BroadcastChannel",
+      "Worker",
+      "SharedWorker"
     ];
     for (var i = 0; i < blockedNetworkApis.length; i++) {
       var apiName = blockedNetworkApis[i];
       try {
         Object.defineProperty(self, apiName, {
           value: function () {
-            throw new Error("Network access is disabled inside the CodeLearn sandbox (" + apiName + ")");
+            throw new Error("Restricted API is disabled inside the CodeLearn sandbox (" + apiName + ")");
           },
           writable: false,
           configurable: false

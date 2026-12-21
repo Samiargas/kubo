@@ -99,6 +99,7 @@ export interface RemoteSandboxTransport {
 export interface HandleRemoteExecuteOptions {
   registry?: LanguagePackRegistry;
   remoteRunnerUrl?: string;
+  remoteRunnerToken?: string;
   transport?: RemoteSandboxTransport;
   now?: () => number;
 }
@@ -265,19 +266,65 @@ export async function handleJsonStdioV1Execute(
     };
   }
 
+  // Clamp all forwarded execution limits strictly to pack ceilings
+  const sanitizedReq: JsonStdioV1Request = {
+    ...req,
+    limits: {
+      compile_timeout_ms: Math.min(
+        req.limits.compile_timeout_ms,
+        pack.limits.compile_timeout_ms,
+      ),
+      timeout_ms: Math.min(req.limits.timeout_ms, pack.limits.timeout_ms),
+      memory_mb: Math.min(req.limits.memory_mb, pack.limits.memory_mb),
+      cpu_quota: Math.min(req.limits.cpu_quota, pack.limits.cpu_quota),
+      pids_limit: Math.min(req.limits.pids_limit, pack.limits.pids_limit),
+      disk_tmp_mb: Math.min(req.limits.disk_tmp_mb, pack.limits.disk_tmp_mb),
+      source_max_kb: effectiveSourceMaxKb,
+      stdout_max_kb: Math.min(
+        req.limits.stdout_max_kb,
+        pack.limits.stdout_max_kb,
+      ),
+      stderr_max_kb: Math.min(
+        req.limits.stderr_max_kb,
+        pack.limits.stderr_max_kb,
+      ),
+      network: "disabled",
+    },
+  };
+
   if (options.transport) {
-    const remoteRes = await options.transport.send(req);
+    const remoteRes = await options.transport.send(sanitizedReq);
     const validated = JsonStdioV1ResponseSchema.parse(remoteRes);
     const httpStatus = validated.status === "runner_unavailable" ? 503 : 200;
     return { httpStatus, body: validated };
   }
 
-  // Remote runner URL configured, forward over HTTP using json_stdio_v1
+  // Remote runner URL configured, forward over HTTP using json_stdio_v1 with timeout
+  const controller = new AbortController();
+  const upstreamTimeoutMs = Math.min(
+    30_000,
+    sanitizedReq.limits.compile_timeout_ms +
+      sanitizedReq.limits.timeout_ms +
+      5_000,
+  );
+  const timeoutHandle = setTimeout(() => {
+    controller.abort();
+  }, upstreamTimeoutMs);
+
   try {
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+    };
+    const token = options.remoteRunnerToken?.trim();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
     const upstream = await fetch(options.remoteRunnerUrl!, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(req),
+      headers,
+      body: JSON.stringify(sanitizedReq),
+      signal: controller.signal,
     });
     const upstreamJson: unknown = await upstream.json();
     const validated = JsonStdioV1ResponseSchema.parse(upstreamJson);
@@ -291,7 +338,7 @@ export async function handleJsonStdioV1Execute(
       httpStatus: 503,
       body: JsonStdioV1ResponseSchema.parse({
         protocol: REMOTE_PROTOCOL_VERSION,
-        language_id: req.language_id,
+        language_id: sanitizedReq.language_id,
         status: "runner_unavailable",
         connected: false,
         stdout: "",
@@ -306,6 +353,8 @@ export async function handleJsonStdioV1Execute(
         executed_at: nowIso,
       }),
     };
+  } finally {
+    clearTimeout(timeoutHandle);
   }
 }
 

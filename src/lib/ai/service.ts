@@ -28,6 +28,17 @@ export interface HandleTutorRequestOptions {
   fetchImpl?: typeof fetch;
   now?: () => Date;
   lessonLookup?: (lessonId: string) => UniversalLesson | null;
+  /**
+   * When `false` (e.g. unauthenticated guest when Supabase is configured),
+   * skips external paid AI providers and returns local Socratic fallback.
+   */
+  allowExternalProvider?: boolean;
+  /**
+   * Persistent UTC daily request count (e.g. from Supabase `tutor_usage`),
+   * enforced before calling external AI providers so serverless cold starts
+   * cannot bypass the daily quota.
+   */
+  externalDailyCount?: number;
 }
 
 export interface HandledTutorResult {
@@ -128,6 +139,51 @@ export async function handleTutorRequest(
   const rateLimiter =
     options.rateLimiter ?? getSharedServerTutorRateLimiter(limits);
   const clientKey = options.clientKey?.trim() || "anonymous";
+
+  if (
+    typeof options.externalDailyCount === "number" &&
+    options.externalDailyCount >= limits.dailyFreeTierLimit
+  ) {
+    const nowDate = now();
+    const nextUtcMidnight = Date.UTC(
+      nowDate.getUTCFullYear(),
+      nowDate.getUTCMonth(),
+      nowDate.getUTCDate() + 1,
+      0,
+      0,
+      0,
+      0,
+    );
+    const retryAfterMs = Math.max(1, nextUtcMidnight - nowDate.getTime());
+    const retrySeconds = Math.max(1, Math.ceil(retryAfterMs / 1_000));
+    const quota = {
+      remainingPerMinute: 0,
+      remainingDaily: 0,
+      limitPerMinute: limits.rateLimitPerMinute,
+      dailyLimit: limits.dailyFreeTierLimit,
+    };
+    return {
+      httpStatus: 429,
+      headers: {
+        "Retry-After": String(retrySeconds),
+      },
+      body: {
+        error: formatRateLimitMessage(
+          {
+            allowed: false,
+            reason: "daily_free_tier_limit",
+            retryAfterMs,
+            quota,
+          },
+          request.locale,
+        ),
+        code: "rate_limited",
+        retryAfterMs,
+        quota,
+      },
+    };
+  }
+
   const rateCheck = rateLimiter.consume(clientKey);
   if (!rateCheck.allowed) {
     const retrySeconds = Math.max(1, Math.ceil(rateCheck.retryAfterMs / 1_000));
@@ -148,6 +204,22 @@ export async function handleTutorRequest(
   const lookupLesson = options.lessonLookup ?? getUniversalLessonById;
   const lesson = lookupLesson(request.lessonId);
   const prompt = buildSocraticPrompt({ request, lesson, limits });
+
+  if (options.allowExternalProvider === false) {
+    const guestFallback = buildLocalSocraticFallback({
+      request,
+      lesson,
+      deliveryMode: "provider_unavailable",
+      fallbackReason: "no_api_key",
+      truncatedCode: prompt.truncatedCode,
+      quota: rateCheck.quota,
+      now,
+    });
+    return {
+      httpStatus: 200,
+      body: guestFallback,
+    };
+  }
 
   const providerOutcome = await callTutorProvider({
     prompt,

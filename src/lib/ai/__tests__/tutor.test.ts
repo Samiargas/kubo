@@ -450,4 +450,37 @@ describe("Server handler & fallback without API key", () => {
         err instanceof TutorClientError && err.code === "input_limit_exceeded",
     );
   });
+
+  it("skips external provider when allowExternalProvider is false", async () => {
+    let fetchCalled = false;
+    const result = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "guest-user",
+      env: { TUTOR_API_KEY: "test-server-only-key" },
+      allowExternalProvider: false,
+      rateLimiter: new TutorRateLimiter(),
+      fetchImpl: async () => {
+        fetchCalled = true;
+        throw new Error("Should not call external provider for unauthenticated guest");
+      },
+    });
+
+    assert.equal(fetchCalled, false);
+    assert.equal(result.httpStatus, 200);
+    const body = result.body as TutorResponse;
+    assert.equal(body.mode, "provider_unavailable");
+    assert.equal(body.fallbackReason, "no_api_key");
+  });
+
+  it("enforces persistent externalDailyCount even with a fresh in-memory limiter", async () => {
+    const result = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "persisted-user",
+      env: { TUTOR_API_KEY: "test-server-only-key" },
+      externalDailyCount: DEFAULT_TUTOR_LIMITS.dailyFreeTierLimit,
+      rateLimiter: new TutorRateLimiter(),
+    });
+
+    assert.equal(result.httpStatus, 429);
+    assert.equal((result.body as TutorErrorBody).code, "rate_limited");
+    assert.ok(result.headers?.["Retry-After"]);
+  });
 });

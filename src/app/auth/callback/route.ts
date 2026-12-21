@@ -13,13 +13,26 @@ const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "email_change",
 ]);
 
-function sanitizeNextPath(raw: string | null): string {
+function sanitizeNextPath(raw: string | null, origin: string): string {
   if (!raw) return "/progress";
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(trimmed)
+  ) {
     return "/progress";
   }
-  return trimmed;
+  try {
+    const resolved = new URL(trimmed, origin);
+    if (resolved.origin !== origin) {
+      return "/progress";
+    }
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return "/progress";
+  }
 }
 
 function buildRedirectUrl(
@@ -43,7 +56,7 @@ function redirectNoStore(url: URL): NextResponse {
 export async function GET(request: Request): Promise<NextResponse> {
   const requestUrl = new URL(request.url);
   const origin = requestUrl.origin;
-  const safeNext = sanitizeNextPath(requestUrl.searchParams.get("next"));
+  const safeNext = sanitizeNextPath(requestUrl.searchParams.get("next"), origin);
 
   if (!isSupabaseConfigured()) {
     return redirectNoStore(buildRedirectUrl(origin, "/progress", "local_only"));

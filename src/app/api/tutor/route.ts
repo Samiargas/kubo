@@ -6,9 +6,9 @@ import { isSupabaseConfigured } from "@/lib/auth/supabase-config";
 export const dynamic = "force-dynamic";
 
 function resolveClientKey(request: Request): string {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const firstIp = vercelForwarded.split(",")[0]?.trim();
     if (firstIp) {
       return `ip:${firstIp}`;
     }
@@ -17,6 +17,14 @@ function resolveClientKey(request: Request): string {
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) {
     return `ip:${realIp}`;
+  }
+
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const firstIp = forwardedFor.split(",")[0]?.trim();
+    if (firstIp) {
+      return `ip:${firstIp}`;
+    }
   }
 
   return "ip:local";
@@ -39,7 +47,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   let supabaseClient: Awaited<ReturnType<typeof createSupabaseServerClient>> =
     null;
 
-  if (isSupabaseConfigured()) {
+  const supabaseEnabled = isSupabaseConfigured();
+  if (supabaseEnabled) {
     try {
       supabaseClient = await createSupabaseServerClient();
       if (supabaseClient) {
@@ -56,8 +65,37 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
   }
 
+  // Read persistent daily usage BEFORE invoking external provider
+  const usageDate = getUtcDateKey();
+  let prevCount = 0;
+  let prevTokens = 0;
+  let externalDailyCount: number | undefined;
+
+  if (supabaseClient && authenticatedUserId) {
+    try {
+      const existing = await supabaseClient
+        .from("tutor_usage")
+        .select("requests_count, tokens_estimated")
+        .eq("user_id", authenticatedUserId)
+        .eq("usage_date", usageDate)
+        .maybeSingle();
+
+      if (typeof existing.data?.requests_count === "number") {
+        prevCount = existing.data.requests_count;
+      }
+      if (typeof existing.data?.tokens_estimated === "number") {
+        prevTokens = existing.data.tokens_estimated;
+      }
+      externalDailyCount = prevCount;
+    } catch {
+      // Fall back to in-memory limiter when persistent read is unavailable
+    }
+  }
+
   const handled = await handleTutorRequest(rawBody, {
     clientKey,
+    allowExternalProvider: supabaseEnabled ? Boolean(authenticatedUserId) : true,
+    externalDailyCount,
   });
 
   if (
@@ -67,7 +105,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     handled.httpStatus < 300
   ) {
     try {
-      const usageDate = getUtcDateKey();
       const bodyObj =
         rawBody && typeof rawBody === "object"
           ? (rawBody as Record<string, unknown>)
@@ -86,22 +123,6 @@ export async function POST(request: Request): Promise<NextResponse> {
       const estimatedTokens =
         typeof bodyObj?.userMessage === "string"
           ? Math.max(1, Math.ceil(bodyObj.userMessage.length / 4))
-          : 0;
-
-      const existing = await supabaseClient
-        .from("tutor_usage")
-        .select("requests_count, tokens_estimated")
-        .eq("user_id", authenticatedUserId)
-        .eq("usage_date", usageDate)
-        .maybeSingle();
-
-      const prevCount =
-        typeof existing.data?.requests_count === "number"
-          ? existing.data.requests_count
-          : 0;
-      const prevTokens =
-        typeof existing.data?.tokens_estimated === "number"
-          ? existing.data.tokens_estimated
           : 0;
 
       await supabaseClient.from("tutor_usage").upsert(

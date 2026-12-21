@@ -29,6 +29,9 @@ public/workbox-*.js.map
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*service-account*.json
 
 # debug
 npm-debug.log*

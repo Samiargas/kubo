@@ -9,6 +9,7 @@ import { Worker as NodeWorker } from "node:worker_threads";
 
 import { UniversalLessonSchema } from "@/lib/contracts";
 import { executeUniversalLesson } from "@/lib/workspace/lesson-runner";
+import { buildJavaScriptWorkerSource } from "../runners/javascript-worker-runner";
 import {
   assertSafeSandboxAttribute,
   buildPyodideWorkerSource,
@@ -1276,6 +1277,95 @@ describe("PythonPyodideRunner (Wave 2): Lazy Worker, Progress, Stdin/Stdout/Stde
         quote,
         null,
         `Unterminated string literal on Python bootstrap line ${lineIdx + 1}: ${line}`,
+      );
+    }
+  });
+
+  it("rejects out-of-schema timeouts and clamps within-schema limits to pack ceilings", async () => {
+    const registry = createLanguagePackRegistry();
+    const rustPack = registry.getByLanguageId("rust");
+    assert.ok(rustPack);
+
+    // Out-of-schema payload is rejected cleanly with 400
+    const rejected = await handleJsonStdioV1Execute(
+      {
+        protocol: REMOTE_PROTOCOL_VERSION,
+        language_id: "rust",
+        version: rustPack.version,
+        lesson_id: "sec-test",
+        code: 'fn main() { println!("hi"); }',
+        stdin: "",
+        limits: {
+          ...rustPack.limits,
+          timeout_ms: 999_999,
+          compile_timeout_ms: 999_999,
+        },
+      },
+      { registry },
+    );
+    assert.equal(rejected.httpStatus, 400);
+
+    // Within-schema values above pack ceilings get clamped before forwarding
+    let capturedTimeoutMs = -1;
+    let capturedCompileTimeoutMs = -1;
+    const handled = await handleJsonStdioV1Execute(
+      {
+        protocol: REMOTE_PROTOCOL_VERSION,
+        language_id: "rust",
+        version: rustPack.version,
+        lesson_id: "sec-test",
+        code: 'fn main() { println!("hi"); }',
+        stdin: "",
+        limits: {
+          ...rustPack.limits,
+          timeout_ms: 5_000,
+          compile_timeout_ms: 10_000,
+          memory_mb: rustPack.limits.memory_mb,
+        },
+      },
+      {
+        registry,
+        transport: {
+          async send(req) {
+            capturedTimeoutMs = req.limits.timeout_ms;
+            capturedCompileTimeoutMs = req.limits.compile_timeout_ms;
+            return {
+              protocol: REMOTE_PROTOCOL_VERSION,
+              language_id: req.language_id,
+              status: "ok",
+              connected: true,
+              stdout: "hi\n",
+              stderr: "",
+              exit_code: 0,
+              duration_ms: 10,
+              truncated: false,
+              message: { es: "OK", en: "OK" },
+              executed_at: new Date().toISOString(),
+            };
+          },
+        },
+      },
+    );
+
+    assert.equal(handled.httpStatus, 200);
+    assert.equal(capturedTimeoutMs, rustPack.limits.timeout_ms);
+    assert.equal(capturedCompileTimeoutMs, rustPack.limits.compile_timeout_ms);
+  });
+
+  it("locks down same-origin storage and worker APIs inside JS and Pyodide workers", () => {
+    const jsSource = buildJavaScriptWorkerSource();
+    const pySource = buildPyodideWorkerSource();
+    for (const api of [
+      '"indexedDB"',
+      '"caches"',
+      '"BroadcastChannel"',
+      '"Worker"',
+      '"SharedWorker"',
+    ]) {
+      assert.ok(jsSource.includes(api), `JS worker missing lockdown for ${api}`);
+      assert.ok(
+        pySource.includes(api),
+        `Pyodide worker missing lockdown for ${api}`,
       );
     }
   });
