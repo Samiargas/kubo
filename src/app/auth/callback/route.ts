@@ -35,10 +35,14 @@ function sanitizeNextPath(raw: string | null, origin: string): string {
   }
 }
 
+function isRecoveryNext(path: string): boolean {
+  return path.includes("reset=1") || path.includes("auth=recovery");
+}
+
 function buildRedirectUrl(
   origin: string,
   path: string,
-  authStatus: "connected" | "error" | "local_only",
+  authStatus: "connected" | "recovery" | "error" | "local_only",
 ): URL {
   const target = new URL(path, origin);
   target.searchParams.set("auth", authStatus);
@@ -78,7 +82,13 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return redirectNoStore(buildRedirectUrl(origin, safeNext, "connected"));
+      return redirectNoStore(
+        buildRedirectUrl(
+          origin,
+          safeNext,
+          isRecoveryNext(safeNext) ? "recovery" : "connected",
+        ),
+      );
     }
     return redirectNoStore(buildRedirectUrl(origin, "/progress", "error"));
   }
@@ -91,7 +101,15 @@ export async function GET(request: Request): Promise<NextResponse> {
       type: rawType,
     });
     if (!error) {
-      return redirectNoStore(buildRedirectUrl(origin, safeNext, "connected"));
+      return redirectNoStore(
+        buildRedirectUrl(
+          origin,
+          safeNext,
+          rawType === "recovery" || isRecoveryNext(safeNext)
+            ? "recovery"
+            : "connected",
+        ),
+      );
     }
     return redirectNoStore(buildRedirectUrl(origin, "/progress", "error"));
   }

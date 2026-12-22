@@ -49,6 +49,7 @@ export interface AuthSyncContextValue {
   lastSyncedAt: string | null;
   lastError: string | null;
   syncVersion: number;
+  passwordRecoveryPending: boolean;
   signInWithPassword: (
     email: string,
     password: string,
@@ -61,6 +62,9 @@ export interface AuthSyncContextValue {
   signInWithOAuth: (
     provider: "google" | "github",
   ) => Promise<AuthActionResult>;
+  requestPasswordReset: (email: string) => Promise<AuthActionResult>;
+  updatePassword: (newPassword: string) => Promise<AuthActionResult>;
+  clearPasswordRecovery: () => void;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
 }
@@ -88,11 +92,12 @@ function toSyncUserMeta(user: AuthUserSummary): SyncUserMeta {
   };
 }
 
-function buildAuthCallbackUrl(): string {
+function buildAuthCallbackUrl(nextPath = "/progress"): string {
+  const encodedNext = encodeURIComponent(nextPath);
   if (typeof window === "undefined") {
-    return "/auth/callback?next=/progress";
+    return `/auth/callback?next=${encodedNext}`;
   }
-  return `${window.location.origin}/auth/callback?next=/progress`;
+  return `${window.location.origin}/auth/callback?next=${encodedNext}`;
 }
 
 export function AuthSyncProvider({ children }: { children: ReactNode }) {
@@ -109,6 +114,8 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [syncVersion, setSyncVersion] = useState<number>(0);
+  const [passwordRecoveryPending, setPasswordRecoveryPending] =
+    useState<boolean>(false);
 
   const userRef = useRef<AuthUserSummary | null>(null);
   const isOnlineRef = useRef<boolean>(isOnline);
@@ -258,6 +265,12 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
 
     async function hydrateSession() {
       try {
+        if (typeof window !== "undefined") {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("auth") === "recovery" || params.get("reset") === "1") {
+            setPasswordRecoveryPending(true);
+          }
+        }
         const {
           data: { session },
         } = await client!.auth.getSession();
@@ -290,14 +303,18 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
+    } = client.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      if (event === "PASSWORD_RECOVERY") {
+        setPasswordRecoveryPending(true);
+      }
       const summary = extractUserSummary(session?.user ?? null);
       const previousId = userRef.current?.id ?? null;
       userRef.current = summary;
       setUser(summary);
 
       if (!summary) {
+        setPasswordRecoveryPending(false);
         setSyncStatus("local_mode");
         setLastError(null);
         void refreshPendingCount();
@@ -499,6 +516,100 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
     [locale],
   );
 
+  const clearPasswordRecovery = useCallback(() => {
+    setPasswordRecoveryPending(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      let changed = false;
+      if (url.searchParams.get("auth") === "recovery") {
+        url.searchParams.delete("auth");
+        changed = true;
+      }
+      if (url.searchParams.get("reset") === "1") {
+        url.searchParams.delete("reset");
+        changed = true;
+      }
+      if (changed) {
+        const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    }
+  }, []);
+
+  const requestPasswordReset = useCallback(
+    async (email: string): Promise<AuthActionResult> => {
+      const client = getSupabaseBrowserClient();
+      if (!client) {
+        return {
+          ok: false,
+          message:
+            locale === "es"
+              ? "Supabase no está configurado. La app sigue en modo local."
+              : "Supabase is not configured. The app stays in local mode.",
+        };
+      }
+
+      const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: buildAuthCallbackUrl("/progress?reset=1"),
+      });
+
+      if (error) {
+        return { ok: false, message: error.message };
+      }
+
+      return {
+        ok: true,
+        needsEmailConfirmation: true,
+        message:
+          locale === "es"
+            ? "Te enviamos un enlace de recuperación a tu correo. Ábrelo para crear una nueva contraseña (revisa también spam)."
+            : "We sent a recovery link to your email. Open it to set a new password (check spam too).",
+      };
+    },
+    [locale],
+  );
+
+  const updatePassword = useCallback(
+    async (newPassword: string): Promise<AuthActionResult> => {
+      const client = getSupabaseBrowserClient();
+      if (!client) {
+        return {
+          ok: false,
+          message:
+            locale === "es"
+              ? "Supabase no está configurado. La app sigue en modo local."
+              : "Supabase is not configured. The app stays in local mode.",
+        };
+      }
+
+      if (newPassword.length < 6) {
+        return {
+          ok: false,
+          message:
+            locale === "es"
+              ? "La nueva contraseña debe tener al menos 6 caracteres."
+              : "The new password must be at least 6 characters long.",
+        };
+      }
+
+      const { error } = await client.auth.updateUser({ password: newPassword });
+
+      if (error) {
+        return { ok: false, message: error.message };
+      }
+
+      clearPasswordRecovery();
+      return {
+        ok: true,
+        message:
+          locale === "es"
+            ? "Contraseña actualizada correctamente."
+            : "Password updated successfully.",
+      };
+    },
+    [clearPasswordRecovery, locale],
+  );
+
   const signOut = useCallback(async () => {
     const client = getSupabaseBrowserClient();
     if (client) {
@@ -506,6 +617,7 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
     }
     userRef.current = null;
     setUser(null);
+    setPasswordRecoveryPending(false);
     setSyncStatus("local_mode");
     setLastError(null);
     setLastSyncedAt(null);
@@ -526,10 +638,14 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
       lastSyncedAt,
       lastError,
       syncVersion,
+      passwordRecoveryPending,
       signInWithPassword,
       signUpWithPassword,
       signInWithMagicLink,
       signInWithOAuth,
+      requestPasswordReset,
+      updatePassword,
+      clearPasswordRecovery,
       signOut,
       syncNow,
     }),
@@ -542,10 +658,14 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
       lastSyncedAt,
       lastError,
       syncVersion,
+      passwordRecoveryPending,
       signInWithPassword,
       signUpWithPassword,
       signInWithMagicLink,
       signInWithOAuth,
+      requestPasswordReset,
+      updatePassword,
+      clearPasswordRecovery,
       signOut,
       syncNow,
     ],

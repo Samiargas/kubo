@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   HardDrive,
+  KeyRound,
   Loader2,
   LogOut,
   Mail,
@@ -22,7 +23,7 @@ interface AccountSyncCardProps {
 }
 
 type AuthTab = "password" | "magic_link";
-type PasswordMode = "sign_in" | "sign_up";
+type PasswordMode = "sign_in" | "sign_up" | "reset";
 
 function subscribeNoop(): () => void {
   return () => {};
@@ -57,10 +58,14 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
     pendingCount,
     lastSyncedAt,
     lastError,
+    passwordRecoveryPending,
     signInWithPassword,
     signUpWithPassword,
     signInWithMagicLink,
     signInWithOAuth,
+    requestPasswordReset,
+    updatePassword,
+    clearPasswordRecovery,
     signOut,
     syncNow,
   } = useAuthSync();
@@ -70,6 +75,11 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [showChangePassword, setShowChangePassword] = useState<boolean>(false);
+  const [newPassword, setNewPassword] = useState<string>("");
+  const [confirmPassword, setConfirmPassword] = useState<string>("");
+  const [showNewPassword, setShowNewPassword] = useState<boolean>(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [oauthBusy, setOauthBusy] = useState<"google" | "github" | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -96,7 +106,15 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
               ? "Sesión iniciada correctamente. Tus datos locales se están sincronizando."
               : "Signed in successfully. Your local data is syncing now.",
         }
-      : authQueryParam === "error"
+      : authQueryParam === "recovery"
+        ? {
+            tone: "info",
+            text:
+              locale === "es"
+                ? "Enlace de recuperación verificado. Escribe tu nueva contraseña abajo."
+                : "Recovery link verified. Enter your new password below.",
+          }
+        : authQueryParam === "error"
         ? {
             tone: "error",
             text:
@@ -166,7 +184,39 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
 
   const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!email.trim() || !password) return;
+    if (!email.trim()) return;
+
+    if (passwordMode === "reset") {
+      setSubmitting(true);
+      setFeedback(null);
+      try {
+        const result = await requestPasswordReset(email);
+        if (!result.ok) {
+          setFeedback({
+            tone: "error",
+            text:
+              result.message ??
+              (locale === "es"
+                ? "No se pudo enviar el enlace de recuperación."
+                : "Could not send the recovery link."),
+          });
+          return;
+        }
+        setFeedback({
+          tone: "success",
+          text:
+            result.message ??
+            (locale === "es"
+              ? "Revisa tu correo para restablecer tu contraseña."
+              : "Check your email to reset your password."),
+        });
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (!password) return;
 
     setSubmitting(true);
     setFeedback(null);
@@ -203,6 +253,73 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleUpdatePasswordSubmit = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    if (newPassword.length < 6) {
+      setFeedback({
+        tone: "error",
+        text:
+          locale === "es"
+            ? "La nueva contraseña debe tener al menos 6 caracteres."
+            : "The new password must be at least 6 characters long.",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setFeedback({
+        tone: "error",
+        text:
+          locale === "es"
+            ? "Las contraseñas no coinciden."
+            : "Passwords do not match.",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const result = await updatePassword(newPassword);
+      if (!result.ok) {
+        setFeedback({
+          tone: "error",
+          text:
+            result.message ??
+            (locale === "es"
+              ? "No se pudo actualizar la contraseña."
+              : "Could not update the password."),
+        });
+        return;
+      }
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setShowChangePassword(false);
+      setFeedback({
+        tone: "success",
+        text:
+          result.message ??
+          (locale === "es"
+            ? "Contraseña actualizada correctamente."
+            : "Password updated successfully."),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancelPasswordChange = () => {
+    clearPasswordRecovery();
+    setShowChangePassword(false);
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
   };
 
   const handleMagicLinkSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -408,6 +525,20 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
 
               <button
                 type="button"
+                onClick={() => {
+                  setFeedback(null);
+                  setShowChangePassword((prev) => !prev);
+                }}
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent sm:w-auto"
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {locale === "es" ? "Cambiar contraseña" : "Change password"}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => void handleSignOut()}
                 className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent sm:w-auto"
               >
@@ -418,6 +549,131 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
               </button>
             </div>
           </div>
+
+          {passwordRecoveryPending || showChangePassword ? (
+            <form
+              onSubmit={(e) => void handleUpdatePasswordSubmit(e)}
+              className="space-y-3 rounded-xl border border-accent/35 bg-bg-primary p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+                  <KeyRound
+                    className="h-3.5 w-3.5 shrink-0 text-accent-text"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {locale === "es"
+                      ? "Define tu nueva contraseña"
+                      : "Set your new password"}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCancelPasswordChange}
+                  className="text-xs font-semibold text-text-secondary hover:text-text-primary hover:underline"
+                >
+                  {locale === "es" ? "Cancelar" : "Cancel"}
+                </button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-text-secondary">
+                    {locale === "es" ? "Nueva contraseña" : "New password"}
+                  </span>
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="h-10 w-full rounded-lg border border-border-subtle bg-bg-surface pl-3 pr-10 text-sm text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={
+                        showNewPassword
+                          ? locale === "es"
+                            ? "Ocultar nueva contraseña"
+                            : "Hide new password"
+                          : locale === "es"
+                            ? "Mostrar nueva contraseña"
+                            : "Show new password"
+                      }
+                      aria-pressed={showNewPassword}
+                      className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:text-accent"
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-text-secondary">
+                    {locale === "es"
+                      ? "Confirmar contraseña"
+                      : "Confirm password"}
+                  </span>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="h-10 w-full rounded-lg border border-border-subtle bg-bg-surface pl-3 pr-10 text-sm text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={
+                        showConfirmPassword
+                          ? locale === "es"
+                            ? "Ocultar confirmación de contraseña"
+                            : "Hide password confirmation"
+                          : locale === "es"
+                            ? "Mostrar confirmación de contraseña"
+                            : "Show password confirmation"
+                      }
+                      aria-pressed={showConfirmPassword}
+                      className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:text-accent"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-95 disabled:opacity-60 sm:w-auto"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                <span>
+                  {locale === "es"
+                    ? "Guardar nueva contraseña"
+                    : "Save new password"}
+                </span>
+              </button>
+            </form>
+          ) : null}
 
           {lastError ? (
             <p
@@ -486,30 +742,53 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
                     ? locale === "es"
                       ? "Inicia sesión en tu cuenta"
                       : "Sign in to your account"
-                    : locale === "es"
-                      ? "Crea una cuenta opcional"
-                      : "Create an optional account"}
+                    : passwordMode === "sign_up"
+                      ? locale === "es"
+                        ? "Crea una cuenta opcional"
+                        : "Create an optional account"
+                      : locale === "es"
+                        ? "Recuperar contraseña"
+                        : "Reset password"}
                 </p>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    setFeedback(null);
                     setPasswordMode((prev) =>
                       prev === "sign_in" ? "sign_up" : "sign_in",
-                    )
-                  }
+                    );
+                  }}
                   className="text-xs font-semibold text-accent-text hover:underline"
                 >
                   {passwordMode === "sign_in"
                     ? locale === "es"
                       ? "¿No tienes cuenta? Regístrate"
                       : "No account? Sign up"
-                    : locale === "es"
-                      ? "¿Ya tienes cuenta? Inicia sesión"
-                      : "Already have one? Sign in"}
+                    : passwordMode === "sign_up"
+                      ? locale === "es"
+                        ? "¿Ya tienes cuenta? Inicia sesión"
+                        : "Already have one? Sign in"
+                      : locale === "es"
+                        ? "Volver a iniciar sesión"
+                        : "Back to sign in"}
                 </button>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              {passwordMode === "reset" ? (
+                <p className="text-xs leading-relaxed text-text-secondary">
+                  {locale === "es"
+                    ? "Escribe tu correo y te enviaremos un enlace para definir una contraseña nueva."
+                    : "Enter your email and we will send you a link to set a new password."}
+                </p>
+              ) : null}
+
+              <div
+                className={
+                  passwordMode === "reset"
+                    ? "grid gap-3"
+                    : "grid gap-3 sm:grid-cols-2"
+                }
+              >
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-text-secondary">
                     {locale === "es" ? "Correo electrónico" : "Email"}
@@ -525,68 +804,91 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
                   />
                 </label>
 
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-text-secondary">
-                    {locale === "es" ? "Contraseña" : "Password"}
-                  </span>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={6}
-                      autoComplete={
-                        passwordMode === "sign_in"
-                          ? "current-password"
-                          : "new-password"
-                      }
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="h-10 w-full rounded-lg border border-border-subtle bg-bg-surface pl-3 pr-10 text-sm text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={
-                        showPassword
-                          ? locale === "es"
-                            ? "Ocultar contraseña"
-                            : "Hide password"
-                          : locale === "es"
-                            ? "Mostrar contraseña"
-                            : "Show password"
-                      }
-                      aria-pressed={showPassword}
-                      className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:text-accent"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                </label>
+                {passwordMode !== "reset" ? (
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-text-secondary">
+                      {locale === "es" ? "Contraseña" : "Password"}
+                    </span>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={6}
+                        autoComplete={
+                          passwordMode === "sign_in"
+                            ? "current-password"
+                            : "new-password"
+                        }
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="h-10 w-full rounded-lg border border-border-subtle bg-bg-surface pl-3 pr-10 text-sm text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={
+                          showPassword
+                            ? locale === "es"
+                              ? "Ocultar contraseña"
+                              : "Hide password"
+                            : locale === "es"
+                              ? "Mostrar contraseña"
+                              : "Show password"
+                        }
+                        aria-pressed={showPassword}
+                        className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:text-accent"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </label>
+                ) : null}
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting || oauthBusy !== null}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-95 disabled:opacity-60 sm:w-auto"
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="submit"
+                  disabled={submitting || oauthBusy !== null}
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-95 disabled:opacity-60 sm:w-auto"
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  <span>
+                    {passwordMode === "sign_in"
+                      ? locale === "es"
+                        ? "Iniciar sesión"
+                        : "Sign in"
+                      : passwordMode === "sign_up"
+                        ? locale === "es"
+                          ? "Crear cuenta"
+                          : "Create account"
+                        : locale === "es"
+                          ? "Enviar enlace de recuperación"
+                          : "Send recovery link"}
+                  </span>
+                </button>
+
+                {passwordMode === "sign_in" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFeedback(null);
+                      setPasswordMode("reset");
+                    }}
+                    className="text-xs font-semibold text-accent-text hover:underline"
+                  >
+                    {locale === "es"
+                      ? "¿Olvidaste tu contraseña?"
+                      : "Forgot your password?"}
+                  </button>
                 ) : null}
-                <span>
-                  {passwordMode === "sign_in"
-                    ? locale === "es"
-                      ? "Iniciar sesión"
-                      : "Sign in"
-                    : locale === "es"
-                      ? "Crear cuenta"
-                      : "Create account"}
-                </span>
-              </button>
+              </div>
             </form>
           ) : (
             <form
