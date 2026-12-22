@@ -292,7 +292,7 @@ export function FundamentalsTutorDrawer({
               ? `Abrir Tutor IA para ${module.title.es}`
               : `Open AI Tutor for ${module.title.en}`
           }
-          className="studio-btn-3d fixed bottom-20 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold shadow-lg sm:bottom-6 sm:right-6"
+          className="studio-btn-3d fixed bottom-24 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold shadow-lg lg:bottom-6 lg:right-6"
         >
           <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{locale === "es" ? "Tutor IA" : "AI Tutor"}</span>
@@ -476,11 +476,18 @@ export function FundamentalsTutorDrawer({
                           className="text-xs text-text-primary"
                         />
                       )}
-                      {!isUser && msg.notice && (
-                        <p className="mt-2 border-t border-border-subtle pt-1.5 text-[10px] text-text-secondary">
-                          {msg.notice}
-                        </p>
-                      )}
+                      {!isUser &&
+                        (msg.notice ||
+                          (needsSignIn &&
+                            msg.mode === "provider_unavailable")) && (
+                          <p className="mt-2 border-t border-border-subtle pt-1.5 text-[10px] text-text-secondary">
+                            {needsSignIn && msg.mode === "provider_unavailable"
+                              ? locale === "es"
+                                ? "Inicia sesión en Kubo para recibir respuestas de Mi Agente."
+                                : "Sign in to Kubo to receive responses from Mi Agente."
+                              : msg.notice}
+                          </p>
+                        )}
                     </div>
                   </article>
                 );
