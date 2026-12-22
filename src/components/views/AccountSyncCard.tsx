@@ -4,6 +4,8 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
+  Eye,
+  EyeOff,
   HardDrive,
   Loader2,
   LogOut,
@@ -67,6 +69,7 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
   const [passwordMode, setPasswordMode] = useState<PasswordMode>("sign_in");
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+  const [showPassword, setShowPassword] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [oauthBusy, setOauthBusy] = useState<"google" | "github" | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -526,20 +529,43 @@ export function AccountSyncCard({ onSyncApplied }: AccountSyncCardProps) {
                   <span className="text-xs font-medium text-text-secondary">
                     {locale === "es" ? "Contraseña" : "Password"}
                   </span>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    autoComplete={
-                      passwordMode === "sign_in"
-                        ? "current-password"
-                        : "new-password"
-                    }
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="h-10 w-full rounded-lg border border-border-subtle bg-bg-surface px-3 text-sm text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      autoComplete={
+                        passwordMode === "sign_in"
+                          ? "current-password"
+                          : "new-password"
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="h-10 w-full rounded-lg border border-border-subtle bg-bg-surface pl-3 pr-10 text-sm text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword
+                          ? locale === "es"
+                            ? "Ocultar contraseña"
+                            : "Hide password"
+                          : locale === "es"
+                            ? "Mostrar contraseña"
+                            : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-text-secondary transition-colors hover:text-text-primary focus:outline-none focus-visible:text-accent"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 </label>
               </div>
 
