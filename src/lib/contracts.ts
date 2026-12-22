@@ -272,6 +272,13 @@ export type TutorConversationMessage = z.infer<
   typeof TutorConversationMessageSchema
 >;
 
+export const TutorTopicContextSchema = z.object({
+  title: z.string().min(1).max(200),
+  summary: z.string().max(600).optional(),
+  level: z.enum(["principiante", "intermedio", "avanzado"]).optional(),
+});
+export type TutorTopicContext = z.infer<typeof TutorTopicContextSchema>;
+
 export const TutorRequestSchema = z.object({
   lessonId: z.string().min(1),
   packId: z.string().min(1),
@@ -285,6 +292,7 @@ export const TutorRequestSchema = z.object({
     .array(TutorConversationMessageSchema)
     .max(20)
     .default([]),
+  topicContext: TutorTopicContextSchema.optional(),
 });
 export type TutorRequest = z.infer<typeof TutorRequestSchema>;
 export type TutorRequestInput = z.input<typeof TutorRequestSchema>;

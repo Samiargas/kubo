@@ -41,7 +41,8 @@ export function createBrowserTutorClient(
 ): TutorClient {
   const endpoint = options.endpoint ?? "/api/tutor";
   const limits = options.limits ?? DEFAULT_TUTOR_LIMITS;
-  const timeoutMs = options.timeoutMs ?? limits.providerTimeoutMs + 3_000;
+  const timeoutMs =
+    options.timeoutMs ?? Math.max(limits.providerTimeoutMs + 3_000, 48_000);
   const rateLimiter =
     options.rateLimiter ??
     new TutorRateLimiter({

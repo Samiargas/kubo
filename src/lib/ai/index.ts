@@ -1,4 +1,9 @@
 export {
+  buildOpenInAgenteUrl,
+  getPublicAgenteUrl,
+  type AgenteStudyLevel,
+} from "./agente-link";
+export {
   createBrowserTutorClient,
   type BrowserTutorClientOptions,
 } from "./client";

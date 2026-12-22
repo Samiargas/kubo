@@ -14,6 +14,7 @@ import {
   createBrowserTutorClient,
   DEFAULT_TUTOR_LIMITS,
   handleTutorRequest,
+  resolveServerProviderConfig,
   TutorClientError,
   type TutorErrorBody,
   TutorRateLimiter,
@@ -594,5 +595,134 @@ describe("Server handler & fallback without API key", () => {
     const body = result.body as TutorResponse;
     assert.equal(body.quota?.remainingDaily, 19);
     assert.equal(body.quota?.dailyLimit, 20);
+  });
+});
+
+describe("Mi Agente provider integration", () => {
+  it("selects mi_agente when AGENTE_URL is configured or explicitly preferred", () => {
+    const autoCfg = resolveServerProviderConfig({
+      AGENTE_URL: "https://mi-agente-rho.vercel.app/",
+      AGENTE_KUBO_KEY: "secret-kubo-key",
+    });
+    assert.ok(autoCfg);
+    assert.equal(autoCfg.kind, "mi_agente");
+    assert.equal(autoCfg.baseUrl, "https://mi-agente-rho.vercel.app");
+
+    const preferredCfg = resolveServerProviderConfig({
+      TUTOR_PROVIDER: "mi_agente",
+      AGENTE_URL: "https://mi-agente-rho.vercel.app",
+      OPENAI_API_KEY: "sk-ignored",
+    });
+    assert.ok(preferredCfg);
+    assert.equal(preferredCfg.kind, "mi_agente");
+  });
+
+  it("calls POST /api/chat with X-Kubo-Key, mode study, and client kubo", async () => {
+    const captured: {
+      url: string;
+      headers: Record<string, string>;
+      body: Record<string, unknown> | null;
+    } = { url: "", headers: {}, body: null };
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      captured.url = String(input);
+      captured.headers = (init?.headers ?? {}) as Record<string, string>;
+      captured.body = JSON.parse(String(init?.body ?? "{}")) as Record<
+        string,
+        unknown
+      >;
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          reply: "¿Qué valor crees que devuelve `codePointAt(0)` para una letra?",
+          modelUsed: "gemini-2.5-flash",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const result = await handleTutorRequest(makeValidRequest(), {
+      clientKey: "user:abc-123",
+      env: {
+        AGENTE_URL: "https://mi-agente-rho.vercel.app",
+        AGENTE_KUBO_KEY: "test-kubo-bridge-key",
+        KUBO_ORIGIN: "https://kubo-uajb.vercel.app",
+      },
+      rateLimiter: new TutorRateLimiter(),
+      fetchImpl: mockFetch,
+    });
+
+    assert.equal(result.httpStatus, 200);
+    const body = result.body as TutorResponse;
+    assert.equal(body.mode, "ai_provider");
+    assert.equal(body.provider, "mi-agente:gemini-2.5-flash");
+    assert.equal(captured.url, "https://mi-agente-rho.vercel.app/api/chat");
+    assert.equal(captured.headers["X-Kubo-Key"], "test-kubo-bridge-key");
+    assert.equal(captured.headers.Origin, "https://kubo-uajb.vercel.app");
+    assert.equal(captured.body?.mode, "study");
+    assert.equal(
+      (captured.body?.metadata as Record<string, unknown>)?.client,
+      "kubo",
+    );
+  });
+
+  it("includes topicContext and allows multi-line examples on pack-fundamentals", async () => {
+    let sentMessage = "";
+    const multiLineReply = [
+      "Una variable es como una caja etiquetada:",
+      "```js",
+      "const nombre = 'Alex';",
+      "const edad = 20;",
+      "const activo = true;",
+      "console.log(nombre, edad, activo);",
+      "```",
+      "¿Qué dato guardarías en una caja similar?",
+    ].join("\n");
+
+    const mockFetch: typeof fetch = async (_input, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+        message?: string;
+      };
+      sentMessage = parsed.message ?? "";
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          reply: multiLineReply,
+          modelUsed: "gemini-2.5-flash",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const result = await handleTutorRequest(
+      makeValidRequest({
+        lessonId: "fund-01-variables",
+        packId: "pack-fundamentals",
+        mode: "concept_question",
+        userCode: "",
+        userMessage: "Explícamelo con una analogía cotidiana",
+        topicContext: {
+          title: "Variables y memoria",
+          summary: "Cómo el programa recuerda datos usando nombres.",
+          level: "principiante",
+        },
+      }),
+      {
+        clientKey: "user:fund-1",
+        env: {
+          AGENTE_URL: "https://mi-agente-rho.vercel.app",
+          AGENTE_KUBO_KEY: "test-kubo-bridge-key",
+        },
+        rateLimiter: new TutorRateLimiter(),
+        fetchImpl: mockFetch,
+      },
+    );
+
+    assert.equal(result.httpStatus, 200);
+    assert.ok(sentMessage.includes("topicTitle: Variables y memoria"));
+    assert.ok(sentMessage.length <= 3_800);
+    const body = result.body as TutorResponse;
+    assert.equal(body.mode, "ai_provider");
+    assert.equal(body.message, multiLineReply);
   });
 });

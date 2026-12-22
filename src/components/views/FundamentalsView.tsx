@@ -48,6 +48,7 @@ import {
   toggleFundamentalsModuleCompleted,
 } from "@/lib/storage";
 import { FundamentalsInteractiveLab } from "./FundamentalsInteractiveLab";
+import { FundamentalsTutorDrawer } from "./FundamentalsTutorDrawer";
 
 interface FundamentalsViewProps {
   modules: readonly FundamentalsModule[];
@@ -1640,6 +1641,9 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
           </>
         )}
       </div>
+      {activeModule && (
+        <FundamentalsTutorDrawer module={activeModule} locale={locale} />
+      )}
     </AppShell>
   );
 }

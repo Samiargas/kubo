@@ -1,7 +1,10 @@
 import type { BuiltSocraticPrompt } from "./prompt-builder";
 import type { TutorFallbackReason } from "./types";
 
-export type ConfiguredProviderKind = "openai_compatible" | "gemini";
+export type ConfiguredProviderKind =
+  | "openai_compatible"
+  | "gemini"
+  | "mi_agente";
 
 export interface ResolvedProviderConfig {
   kind: ConfiguredProviderKind;
@@ -38,6 +41,18 @@ export function resolveServerProviderConfig(
   const openAiKey = env.TUTOR_API_KEY?.trim() || env.OPENAI_API_KEY?.trim();
   const geminiKey =
     env.GEMINI_API_KEY?.trim() || env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+  const agenteUrl = env.AGENTE_URL?.trim();
+  const agenteKey = env.AGENTE_KUBO_KEY?.trim() ?? "";
+
+  if (preferred === "mi_agente" && agenteUrl) {
+    return {
+      kind: "mi_agente",
+      apiKey: agenteKey,
+      baseUrl: agenteUrl.replace(/\/+$/, ""),
+      model: "mi-agente",
+      label: "mi-agente",
+    };
+  }
 
   if (preferred === "gemini" && geminiKey) {
     const model = env.TUTOR_MODEL?.trim() || "gemini-2.5-flash";
@@ -85,6 +100,16 @@ export function resolveServerProviderConfig(
     };
   }
 
+  if (!preferred && agenteUrl) {
+    return {
+      kind: "mi_agente",
+      apiKey: agenteKey,
+      baseUrl: agenteUrl.replace(/\/+$/, ""),
+      model: "mi-agente",
+      label: "mi-agente",
+    };
+  }
+
   return null;
 }
 
@@ -106,12 +131,31 @@ interface GeminiGenerateResponse {
   }>;
 }
 
+interface MiAgenteChatResponse {
+  ok?: boolean;
+  reply?: string;
+  modelUsed?: string;
+  error?: {
+    code?: string;
+    message?: string;
+  } | null;
+}
+
+export interface MiAgenteProviderContext {
+  sessionId: string;
+  topic: string;
+  level: "principiante" | "intermedio" | "avanzado";
+  locale: "es" | "en";
+  isFundamentals?: boolean;
+}
+
 export interface CallTutorProviderOptions {
   prompt: BuiltSocraticPrompt;
   maxOutputTokens: number;
   timeoutMs: number;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
+  miAgenteContext?: MiAgenteProviderContext;
 }
 
 /**
@@ -142,6 +186,81 @@ export async function callTutorProvider(
   }, options.timeoutMs);
 
   try {
+    if (config.kind === "mi_agente") {
+      const ctx: MiAgenteProviderContext = options.miAgenteContext ?? {
+        sessionId: "kubo-study",
+        topic: "Programación en Kubo",
+        level: "principiante",
+        locale: "es",
+        isFundamentals: false,
+      };
+      const MAX_AGENTE_MESSAGE_CHARS = 3_800;
+      const prefix = ctx.isFundamentals
+        ? ctx.locale === "en"
+          ? "Act as Kubo's Study Mode tutor for this conceptual module: explain clearly with an analogy or short example if helpful, and close with 1 brief check question.\n\n"
+          : "Actúa como tutor de Kubo en Modo Estudio para este módulo conceptual: explica con claridad, una analogía o ejemplo corto si ayuda, y cierra con 1 pregunta corta de comprobación.\n\n"
+        : ctx.locale === "en"
+          ? "Act as Kubo's Socratic tutor: do not give the full solution or code blocks longer than 3 lines; give 1 brief hint or guiding question.\n\n"
+          : "Actúa como tutor socrático de Kubo: no des la solución completa ni bloques de más de 3 líneas de código; da 1 pista o pregunta guía breve.\n\n";
+      const remaining = Math.max(0, MAX_AGENTE_MESSAGE_CHARS - prefix.length);
+      const compactMessage = `${prefix}${options.prompt.userPrompt.slice(0, remaining)}`;
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        Origin:
+          options.env?.KUBO_ORIGIN?.trim() || "https://kubo-uajb.vercel.app",
+      };
+      if (config.apiKey) {
+        headers["X-Kubo-Key"] = config.apiKey;
+      }
+
+      const response = await fetchFn(`${config.baseUrl}/api/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          contractVersion: "1.0",
+          sessionId: ctx.sessionId || "kubo-study",
+          message: compactMessage,
+          mode: "study",
+          studyContext: {
+            topic: ctx.topic || "Programación en Kubo",
+            level: ctx.level || "principiante",
+          },
+          metadata: {
+            language: ctx.locale || "es",
+            timezone: "America/Bogota",
+            client: "kubo",
+          },
+        }),
+        signal: controller.signal,
+      });
+
+      let data: MiAgenteChatResponse | null = null;
+      try {
+        data = (await response.json()) as MiAgenteChatResponse;
+      } catch {
+        data = null;
+      }
+
+      if (
+        response.ok &&
+        data?.ok &&
+        typeof data.reply === "string" &&
+        data.reply.trim()
+      ) {
+        const provider = data.modelUsed
+          ? `mi-agente:${data.modelUsed}`
+          : "mi-agente";
+        return { ok: true, text: data.reply.trim(), provider };
+      }
+
+      return {
+        ok: false,
+        reason: "provider_error",
+        detail: data?.error?.message || `HTTP ${response.status}`,
+      };
+    }
+
     if (config.kind === "openai_compatible") {
       const messages = [
         { role: "system", content: options.prompt.systemPrompt },

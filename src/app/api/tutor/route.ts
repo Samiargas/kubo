@@ -8,6 +8,7 @@ import { createSupabaseServerClient } from "@/lib/auth/server";
 import { isSupabaseConfigured } from "@/lib/auth/supabase-config";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function resolveClientKey(request: Request): string {
   const vercelForwarded = request.headers.get("x-vercel-forwarded-for");

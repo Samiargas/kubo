@@ -5,6 +5,7 @@ import {
   Bot,
   Bug,
   Compass,
+  ExternalLink,
   FileSearch,
   Loader2,
   Send,
@@ -13,6 +14,7 @@ import {
   Trash2,
   WifiOff,
 } from "lucide-react";
+import Link from "next/link";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -22,6 +24,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { useAuthSync } from "@/components/shell";
+import { buildOpenInAgenteUrl } from "@/lib/ai/agente-link";
 import { createBrowserTutorClient } from "@/lib/ai/client";
 import { DEFAULT_TUTOR_LIMITS } from "@/lib/ai/limits";
 import {
@@ -130,6 +134,10 @@ const QUICK_ACTIONS: readonly QuickActionConfig[] = [
 
 const HINT_LEVELS: readonly TutorHintLevel[] = [1, 2, 3];
 
+function effectiveModeIsUnavailable(mode: TutorDeliveryMode | null): boolean {
+  return mode === "provider_unavailable";
+}
+
 function createMessageId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -147,11 +155,19 @@ export function TutorPanel({
   session,
   onUpdateSession,
 }: TutorPanelProps) {
+  const auth = useAuthSync();
   const [inputValue, setInputValue] = useState<string>("");
   const [hintLevel, setHintLevel] = useState<TutorHintLevel>(1);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(true);
+
+  const openInAgenteUrl = useMemo(
+    () => buildOpenInAgenteUrl({ topic: lesson.title[locale] }),
+    [lesson.title, locale],
+  );
+  const needsSignInForAgente =
+    auth.configured && !auth.user && effectiveModeIsUnavailable(session.lastMode);
 
   const [tutorClient] = useState(() => createBrowserTutorClient());
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -334,10 +350,14 @@ export function TutorPanel({
       };
     }
     if (effectiveStatusMode === "ai_provider") {
+      const isMiAgente = Boolean(session.lastProvider?.startsWith("mi-agente"));
       return {
         tone: "success" as const,
-        label:
-          locale === "es"
+        label: isMiAgente
+          ? locale === "es"
+            ? "Mi Agente IA conectado"
+            : "Mi Agente AI connected"
+          : locale === "es"
             ? "Tutor IA socrático conectado"
             : "Socratic AI tutor connected",
       };
@@ -349,7 +369,7 @@ export function TutorPanel({
           ? "Guía socrática (respaldo local activo)"
           : "Socratic guide (local fallback ready)",
     };
-  }, [effectiveStatusMode, locale]);
+  }, [effectiveStatusMode, locale, session.lastProvider]);
 
   return (
     <section
@@ -378,22 +398,35 @@ export function TutorPanel({
             </div>
           </div>
 
-          {session.messages.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearConversation}
-              disabled={isLoading}
-              aria-label={
-                locale === "es"
-                  ? "Limpiar conversación del tutor"
-                  : "Clear tutor conversation"
-              }
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-accent hover:text-text-primary disabled:opacity-50"
-            >
-              <Trash2 className="h-3 w-3" aria-hidden="true" />
-              <span>{locale === "es" ? "Limpiar" : "Clear"}</span>
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {openInAgenteUrl && (
+              <a
+                href={openInAgenteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-accent hover:text-accent"
+              >
+                <span>{locale === "es" ? "Mi Agente" : "Mi Agente"}</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+            {session.messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearConversation}
+                disabled={isLoading}
+                aria-label={
+                  locale === "es"
+                    ? "Limpiar conversación del tutor"
+                    : "Clear tutor conversation"
+                }
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-accent hover:text-text-primary disabled:opacity-50"
+              >
+                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                <span>{locale === "es" ? "Limpiar" : "Clear"}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Honest connection / local-mode status & quota strip */}
@@ -431,15 +464,29 @@ export function TutorPanel({
         {/* Honest fallback explanation banner when operating locally/without API key */}
         {(effectiveStatusMode === "offline_fallback" ||
           effectiveStatusMode === "provider_unavailable") && (
-          <div className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-text-primary">
-            {session.lastNotice ??
-              (!isOnline
+          <div className="space-y-1.5 rounded-lg border border-status-warning/40 bg-status-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-text-primary">
+            <p>
+              {needsSignInForAgente
                 ? locale === "es"
-                  ? "Estás sin conexión: las respuestas se generan localmente usando las pistas y diagnósticos guardados en la lección."
-                  : "You are offline: answers are generated locally using the lesson's saved hints and diagnostics."
-                : locale === "es"
-                  ? "Sin proveedor IA conectado: el tutor responde en modo local con las pistas progresivas de esta lección."
-                  : "No AI provider connected: the tutor is replying in local mode using this lesson's progressive hints.")}
+                  ? "Inicia sesión para activar el Tutor IA con Mi Agente. Mientras tanto sigues teniendo pistas socráticas locales."
+                  : "Sign in to enable the Mi Agente AI Tutor. Local Socratic hints remain available in the meantime."
+                : (session.lastNotice ??
+                  (!isOnline
+                    ? locale === "es"
+                      ? "Estás sin conexión: las respuestas se generan localmente usando las pistas y diagnósticos guardados en la lección."
+                      : "You are offline: answers are generated locally using the lesson's saved hints and diagnostics."
+                    : locale === "es"
+                      ? "Sin proveedor IA conectado: el tutor responde en modo local con las pistas progresivas de esta lección."
+                      : "No AI provider connected: the tutor is replying in local mode using this lesson's progressive hints."))}
+            </p>
+            {needsSignInForAgente && (
+              <Link
+                href="/progress"
+                className="inline-flex items-center gap-1 font-semibold text-accent-text underline underline-offset-2 hover:opacity-90"
+              >
+                {locale === "es" ? "Ir a iniciar sesión" : "Go to sign in"}
+              </Link>
+            )}
           </div>
         )}
       </div>

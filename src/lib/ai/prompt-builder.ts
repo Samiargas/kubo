@@ -217,6 +217,17 @@ export function buildSocraticPrompt(params: {
       `lessonId: ${request.lessonId}`,
       `packId: ${request.packId}`,
     );
+    if (request.topicContext) {
+      lessonSectionLines.push(`topicTitle: ${request.topicContext.title}`);
+      if (request.topicContext.summary) {
+        lessonSectionLines.push(
+          `topicSummary: ${request.topicContext.summary}`,
+        );
+      }
+      if (request.topicContext.level) {
+        lessonSectionLines.push(`topicLevel: ${request.topicContext.level}`);
+      }
+    }
   }
 
   if (localHints.length > 0) {

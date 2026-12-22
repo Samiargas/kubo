@@ -77,7 +77,7 @@ export function resolveServerTutorLimits(
     providerTimeoutMs: parsePositiveIntEnv(
       env.TUTOR_TIMEOUT_MS,
       DEFAULT_TUTOR_LIMITS.providerTimeoutMs,
-      30_000,
+      55_000,
     ),
     rateLimitPerMinute: parsePositiveIntEnv(
       env.TUTOR_RATE_LIMIT_PER_MIN,

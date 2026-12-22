@@ -306,12 +306,28 @@ export async function handleTutorRequest(
     };
   }
 
+  const isFundamentals = request.packId === "pack-fundamentals";
+  const rawSession = `kubo-${clientKey}-${request.lessonId}`
+    .replace(/[^A-Za-z0-9_-]/g, "_")
+    .slice(0, 80);
+  const topic = lesson
+    ? lesson.title[request.locale]
+    : (request.topicContext?.title ?? request.lessonId);
+  const level = request.topicContext?.level ?? "principiante";
+
   const providerOutcome = await callTutorProvider({
     prompt,
     maxOutputTokens: limits.maxOutputTokens,
     timeoutMs: limits.providerTimeoutMs,
     env: options.env,
     fetchImpl: options.fetchImpl,
+    miAgenteContext: {
+      sessionId: rawSession,
+      topic,
+      level,
+      locale: request.locale,
+      isFundamentals,
+    },
   });
 
   if (providerOutcome.ok) {
@@ -321,8 +337,9 @@ export async function handleTutorRequest(
         ? lesson.adapters[adapterLang].referenceSolution
         : undefined;
 
-    // Defense-in-depth: if model accidentally outputs a full solution, replace with Socratic fallback
+    // Defense-in-depth: if model accidentally outputs a full solution on coding lessons, replace with Socratic fallback
     if (
+      isFundamentals ||
       !violatesSocraticNoSolutionGuard(providerOutcome.text, referenceSolution)
     ) {
       return {
