@@ -8,10 +8,14 @@ import {
   ExternalLink,
   FileSearch,
   Loader2,
+  Mic,
+  MicOff,
   Send,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Volume2,
+  VolumeX,
   WifiOff,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,6 +39,7 @@ import {
   type TutorQuotaInfo,
   type TutorResponse,
 } from "@/lib/ai/types";
+import { useSpeechSynthesis, useVoiceInput } from "@/lib/ai/use-speech";
 import type {
   ExecutionResult,
   Locale,
@@ -161,6 +166,18 @@ export function TutorPanel({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [autoSpeak, setAutoSpeak] = useState<boolean>(false);
+  const inputRef = useRef<string>("");
+  const autoSpeakRef = useRef<boolean>(false);
+  const tts = useSpeechSynthesis({ locale });
+
+  useEffect(() => {
+    inputRef.current = inputValue;
+  }, [inputValue]);
+
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
 
   const openInAgenteUrl = useMemo(
     () => buildOpenInAgenteUrl({ topic: lesson.title[locale] }),
@@ -269,6 +286,10 @@ export function TutorPanel({
           lastNotice: reply.notice,
           quota: reply.quota ?? prev.quota,
         }));
+
+        if (autoSpeakRef.current) {
+          tts.speak(assistantEntry.id, reply.message);
+        }
       } catch (err) {
         if (err instanceof TutorClientError) {
           setErrorMessage(err.message);
@@ -296,9 +317,33 @@ export function TutorPanel({
       userCode,
       lastExecution,
       hintLevel,
+      tts,
       tutorClient,
     ],
   );
+
+  const handleVoiceTranscript = useCallback(
+    (transcript: string) => {
+      const clean = transcript
+        .trim()
+        .slice(0, DEFAULT_TUTOR_LIMITS.maxUserMessageChars);
+      if (!clean) return;
+      const current = inputRef.current.trim();
+      if (!current && !codeExceedsAccepted) {
+        void sendTutorQuery("concept_question", clean);
+        return;
+      }
+      setInputValue(
+        `${current} ${clean}`.slice(0, DEFAULT_TUTOR_LIMITS.maxUserMessageChars),
+      );
+    },
+    [codeExceedsAccepted, sendTutorQuery],
+  );
+
+  const voice = useVoiceInput({
+    locale,
+    onFinalTranscript: handleVoiceTranscript,
+  });
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -399,6 +444,48 @@ export function TutorPanel({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {tts.supported && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoSpeak((prev) => {
+                    const next = !prev;
+                    if (!next) tts.stopSpeaking();
+                    return next;
+                  });
+                }}
+                aria-pressed={autoSpeak}
+                aria-label={
+                  autoSpeak
+                    ? locale === "es"
+                      ? "Desactivar lectura automática"
+                      : "Disable auto-read"
+                    : locale === "es"
+                      ? "Activar lectura automática"
+                      : "Enable auto-read"
+                }
+                title={
+                  autoSpeak
+                    ? locale === "es"
+                      ? "Lectura automática activa"
+                      : "Auto-read active"
+                    : locale === "es"
+                      ? "Leer respuestas en voz alta"
+                      : "Read answers aloud"
+                }
+                className={`inline-flex shrink-0 items-center justify-center rounded-md border p-1 transition-colors ${
+                  autoSpeak
+                    ? "border-accent bg-accent/15 text-accent"
+                    : "border-border-subtle bg-bg-elevated text-text-secondary hover:border-accent hover:text-text-primary"
+                }`}
+              >
+                {autoSpeak ? (
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
             {openInAgenteUrl && (
               <a
                 href={openInAgenteUrl}
@@ -588,12 +675,47 @@ export function TutorPanel({
                         ? "Tutor socrático"
                         : "Socratic tutor"}
                   </span>
-                  {!isUser && msg.hintLevelUsed && (
-                    <span className="font-mono">
-                      {locale === "es"
-                        ? `Nivel ${msg.hintLevelUsed}/3`
-                        : `Level ${msg.hintLevelUsed}/3`}
-                    </span>
+                  {!isUser && (
+                    <div className="flex items-center gap-2">
+                      {msg.hintLevelUsed && (
+                        <span className="font-mono">
+                          {locale === "es"
+                            ? `Nivel ${msg.hintLevelUsed}/3`
+                            : `Level ${msg.hintLevelUsed}/3`}
+                        </span>
+                      )}
+                      {tts.supported && (
+                        <button
+                          type="button"
+                          onClick={() => tts.toggleSpeak(msg.id, msg.content)}
+                          aria-label={
+                            tts.speakingId === msg.id
+                              ? locale === "es"
+                                ? "Detener lectura"
+                                : "Stop reading"
+                              : locale === "es"
+                                ? "Escuchar respuesta"
+                                : "Listen to answer"
+                          }
+                          className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium normal-case tracking-normal text-text-secondary transition-colors hover:bg-bg-elevated hover:text-accent"
+                        >
+                          {tts.speakingId === msg.id ? (
+                            <VolumeX className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Volume2 className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          <span>
+                            {tts.speakingId === msg.id
+                              ? locale === "es"
+                                ? "Detener"
+                                : "Stop"
+                              : locale === "es"
+                                ? "Escuchar"
+                                : "Listen"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -714,6 +836,46 @@ export function TutorPanel({
           </div>
         </div>
 
+        {voice.isListening && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 rounded-lg border border-accent/50 bg-accent/10 px-2.5 py-1.5 text-[11px] text-text-primary"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent" />
+              <span className="font-semibold text-accent">
+                {locale === "es" ? "Escuchando…" : "Listening…"}
+              </span>
+              {voice.interimText && (
+                <span className="truncate text-text-secondary">
+                  {voice.interimText}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={voice.stop}
+              className="shrink-0 rounded border border-accent/40 px-2 py-0.5 text-[10px] font-semibold text-accent"
+            >
+              {locale === "es" ? "Detener" : "Stop"}
+            </button>
+          </div>
+        )}
+
+        {voice.error && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-status-warning/40 bg-status-warning/10 px-2.5 py-1.5 text-[11px] text-text-primary">
+            <span>{voice.error}</span>
+            <button
+              type="button"
+              onClick={voice.clearError}
+              className="shrink-0 font-semibold underline"
+            >
+              {locale === "es" ? "Cerrar" : "Close"}
+            </button>
+          </div>
+        )}
+
         {/* Message form */}
         <form onSubmit={handleSubmit} className="space-y-1.5">
           <label htmlFor="tutor-message-input" className="sr-only">
@@ -733,11 +895,53 @@ export function TutorPanel({
               aria-describedby="tutor-input-meta"
               placeholder={
                 locale === "es"
-                  ? "Pregunta sobre el concepto, un error o tu lógica..."
-                  : "Ask about the concept, an error, or your logic..."
+                  ? "Pregunta o dicta una orden..."
+                  : "Ask or speak a command..."
               }
               className="min-w-0 flex-1 resize-none rounded-lg border border-border-subtle bg-bg-primary px-2.5 py-2 text-xs text-text-primary placeholder:text-text-secondary focus:border-accent"
             />
+            <button
+              type="button"
+              disabled={isLoading || !voice.supported || codeExceedsAccepted}
+              onClick={() => (voice.isListening ? voice.stop() : voice.start())}
+              aria-label={
+                !voice.supported
+                  ? locale === "es"
+                    ? "Micrófono no disponible en este navegador"
+                    : "Microphone not supported in this browser"
+                  : voice.isListening
+                    ? locale === "es"
+                      ? "Detener micrófono"
+                      : "Stop microphone"
+                    : locale === "es"
+                      ? "Hablar para dar una orden"
+                      : "Speak a command"
+              }
+              title={
+                !voice.supported
+                  ? locale === "es"
+                    ? "Usa Chrome o Edge para dictado por voz"
+                    : "Use Chrome or Edge for voice input"
+                  : voice.isListening
+                    ? locale === "es"
+                      ? "Detener micrófono"
+                      : "Stop microphone"
+                    : locale === "es"
+                      ? "Dar orden por voz"
+                      : "Voice command"
+              }
+              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                voice.isListening
+                  ? "animate-pulse border-accent bg-accent text-accent-foreground"
+                  : "border-border-subtle bg-bg-elevated text-text-secondary hover:border-accent hover:text-accent"
+              }`}
+            >
+              {voice.isListening ? (
+                <MicOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Mic className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
             <button
               type="submit"
               disabled={

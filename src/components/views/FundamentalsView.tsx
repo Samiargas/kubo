@@ -21,6 +21,8 @@ import {
   Sparkles,
   SquareStack,
   Terminal,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -41,6 +43,7 @@ import {
   SURVIVAL_TECH_GLOSSARY,
 } from "@/content/fundamentals-guide";
 import type { Locale } from "@/lib/contracts";
+import { useSpeechSynthesis } from "@/lib/ai/use-speech";
 import {
   getProgressRepository,
   listCompletedFundamentalsIds,
@@ -162,6 +165,7 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
   const { preferences } = useAppPreferences();
   const { syncVersion } = useAuthSync();
   const locale = preferences.locale;
+  const tts = useSpeechSynthesis({ locale });
   const searchParams = useSearchParams();
   const requestedModuleId = searchParams.get("module");
 
@@ -317,6 +321,7 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
     : false;
 
   const handleSelectModule = (moduleId: string, clearFilters = false) => {
+    tts.stopSpeaking();
     if (clearFilters) {
       setSelectedBlock("all");
       setSearchQuery("");
@@ -830,14 +835,49 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={savingId === activeModule.id}
-                      aria-pressed={isActiveCompleted}
-                      onClick={() => void handleToggleCompleted(activeModule.id)}
-                      className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold sm:w-auto sm:text-sm ${
-                        isActiveCompleted
-                          ? "border border-badge-success-border bg-badge-success-bg text-badge-success-text hover:brightness-95"
+                    <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                      {tts.supported && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const speechText = [
+                              activeModule.title[locale],
+                              activeModule.subtitle[locale],
+                              activeModule.summary[locale],
+                              ...activeModule.keyTakeaways[locale],
+                            ].join(". ");
+                            tts.toggleSpeak(activeModule.id, speechText);
+                          }}
+                          aria-pressed={tts.speakingId === activeModule.id}
+                          className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors sm:w-auto sm:text-sm ${
+                            tts.speakingId === activeModule.id
+                              ? "border-accent bg-accent/15 text-accent-text"
+                              : "border-border-subtle bg-bg-elevated text-text-primary hover:border-accent"
+                          }`}
+                        >
+                          {tts.speakingId === activeModule.id ? (
+                            <>
+                              <VolumeX className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span>{locale === "es" ? "Detener" : "Stop"}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span>
+                                {locale === "es" ? "Escuchar módulo" : "Listen module"}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={savingId === activeModule.id}
+                        aria-pressed={isActiveCompleted}
+                        onClick={() => void handleToggleCompleted(activeModule.id)}
+                        className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold sm:w-auto sm:text-sm ${
+                          isActiveCompleted
+                            ? "border border-badge-success-border bg-badge-success-bg text-badge-success-text hover:brightness-95"
                           : "studio-btn-3d"
                       }`}
                     >
@@ -856,6 +896,7 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                             : "Mark as completed"}
                       </span>
                     </button>
+                    </div>
                   </div>
 
                   {/* Plain explanation */}

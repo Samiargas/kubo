@@ -5,9 +5,13 @@ import {
   Bot,
   ExternalLink,
   Loader2,
+  Mic,
+  MicOff,
   Send,
   Sparkles,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -36,6 +40,7 @@ import {
   TutorClientError,
   type TutorDeliveryMode,
 } from "@/lib/ai/types";
+import { useSpeechSynthesis, useVoiceInput } from "@/lib/ai/use-speech";
 import type { Locale, TutorConversationMessage } from "@/lib/contracts";
 
 interface FundamentalsTutorDrawerProps {
@@ -121,12 +126,24 @@ export function FundamentalsTutorDrawer({
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [threadsByModule, setThreadsByModule] = useState<
     Record<string, ModuleThreadState>
   >({});
 
   const [tutorClient] = useState(() => createBrowserTutorClient());
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<string>("");
+  const autoSpeakRef = useRef<boolean>(false);
+  const tts = useSpeechSynthesis({ locale });
+
+  useEffect(() => {
+    inputRef.current = inputValue;
+  }, [inputValue]);
+
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
 
   const thread = threadsByModule[module.id] ?? EMPTY_THREAD;
   const agenteLevel = useMemo(
@@ -141,18 +158,6 @@ export function FundamentalsTutorDrawer({
       }),
     [module.title, locale, agenteLevel],
   );
-
-  // Close drawer on Escape
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen]);
 
   // Auto-scroll when messages arrive
   useEffect(() => {
@@ -232,6 +237,10 @@ export function FundamentalsTutorDrawer({
             },
           };
         });
+
+        if (autoSpeakRef.current) {
+          tts.speak(assistantMsg.id, reply.message);
+        }
       } catch (err) {
         if (err instanceof TutorClientError) {
           setErrorMessage(err.message);
@@ -246,8 +255,49 @@ export function FundamentalsTutorDrawer({
         setIsLoading(false);
       }
     },
-    [agenteLevel, isLoading, locale, module, threadsByModule, tutorClient],
+    [agenteLevel, isLoading, locale, module, threadsByModule, tts, tutorClient],
   );
+
+  const handleVoiceTranscript = useCallback(
+    (transcript: string) => {
+      const clean = transcript
+        .trim()
+        .slice(0, DEFAULT_TUTOR_LIMITS.maxUserMessageChars);
+      if (!clean) return;
+      const current = inputRef.current.trim();
+      if (!current) {
+        void sendQuestion(clean);
+        return;
+      }
+      setInputValue(
+        `${current} ${clean}`.slice(0, DEFAULT_TUTOR_LIMITS.maxUserMessageChars),
+      );
+    },
+    [sendQuestion],
+  );
+
+  const voice = useVoiceInput({
+    locale,
+    onFinalTranscript: handleVoiceTranscript,
+  });
+
+  const handleClose = useCallback(() => {
+    voice.stop();
+    tts.stopSpeaking();
+    setIsOpen(false);
+  }, [tts, voice]);
+
+  // Close drawer on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleClose, isOpen]);
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -304,7 +354,7 @@ export function FundamentalsTutorDrawer({
       {isOpen && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
-          onClick={() => setIsOpen(false)}
+          onClick={handleClose}
         >
           <div
             role="dialog"
@@ -359,6 +409,48 @@ export function FundamentalsTutorDrawer({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
+                  {tts.supported && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAutoSpeak((prev) => {
+                          const next = !prev;
+                          if (!next) tts.stopSpeaking();
+                          return next;
+                        });
+                      }}
+                      aria-pressed={autoSpeak}
+                      aria-label={
+                        autoSpeak
+                          ? locale === "es"
+                            ? "Desactivar lectura automática"
+                            : "Disable auto-read"
+                          : locale === "es"
+                            ? "Activar lectura automática"
+                            : "Enable auto-read"
+                      }
+                      title={
+                        autoSpeak
+                          ? locale === "es"
+                            ? "Lectura automática activa"
+                            : "Auto-read active"
+                          : locale === "es"
+                            ? "Leer respuestas en voz alta"
+                            : "Read answers aloud"
+                      }
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                        autoSpeak
+                          ? "border-accent bg-accent/15 text-accent"
+                          : "border-border-subtle bg-bg-elevated text-text-secondary hover:border-accent hover:text-text-primary"
+                      }`}
+                    >
+                      {autoSpeak ? (
+                        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
                   {thread.messages.length > 0 && (
                     <button
                       type="button"
@@ -376,7 +468,7 @@ export function FundamentalsTutorDrawer({
                   )}
                   <button
                     type="button"
-                    onClick={() => setIsOpen(false)}
+                    onClick={handleClose}
                     aria-label={
                       locale === "es" ? "Cerrar Tutor IA" : "Close AI Tutor"
                     }
@@ -457,15 +549,45 @@ export function FundamentalsTutorDrawer({
                           : "border-border-subtle bg-bg-surface text-text-primary"
                       }`}
                     >
-                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-80">
-                        {isUser
-                          ? locale === "es"
-                            ? "Tú"
-                            : "You"
-                          : locale === "es"
-                            ? "Tutor IA"
-                            : "AI Tutor"}
-                      </p>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
+                          {isUser
+                            ? locale === "es"
+                              ? "Tú"
+                              : "You"
+                            : locale === "es"
+                              ? "Tutor IA"
+                              : "AI Tutor"}
+                        </p>
+                        {!isUser && tts.supported && (
+                          <button
+                            type="button"
+                            onClick={() => tts.toggleSpeak(msg.id, msg.content)}
+                            aria-label={
+                              tts.speakingId === msg.id
+                                ? locale === "es"
+                                  ? "Detener lectura"
+                                  : "Stop reading"
+                                : locale === "es"
+                                  ? "Escuchar respuesta"
+                                  : "Listen to answer"
+                            }
+                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-text-secondary transition-colors hover:bg-bg-elevated hover:text-accent"
+                          >
+                            {tts.speakingId === msg.id ? (
+                              <>
+                                <VolumeX className="h-3 w-3" aria-hidden="true" />
+                                <span>{locale === "es" ? "Detener" : "Stop"}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="h-3 w-3" aria-hidden="true" />
+                                <span>{locale === "es" ? "Escuchar" : "Listen"}</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
                       {isUser ? (
                         <p className="whitespace-pre-wrap leading-relaxed">
                           {msg.content}
@@ -539,6 +661,46 @@ export function FundamentalsTutorDrawer({
                 ))}
               </div>
 
+              {voice.isListening && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-accent/50 bg-accent/10 px-2.5 py-1.5 text-[11px] text-text-primary"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent" />
+                    <span className="font-semibold text-accent">
+                      {locale === "es" ? "Escuchando…" : "Listening…"}
+                    </span>
+                    {voice.interimText && (
+                      <span className="truncate text-text-secondary">
+                        {voice.interimText}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={voice.stop}
+                    className="shrink-0 rounded border border-accent/40 px-2 py-0.5 text-[10px] font-semibold text-accent"
+                  >
+                    {locale === "es" ? "Detener" : "Stop"}
+                  </button>
+                </div>
+              )}
+
+              {voice.error && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-status-warning/40 bg-status-warning/10 px-2.5 py-1.5 text-[11px] text-text-primary">
+                  <span>{voice.error}</span>
+                  <button
+                    type="button"
+                    onClick={voice.clearError}
+                    className="shrink-0 font-semibold underline"
+                  >
+                    {locale === "es" ? "Cerrar" : "Close"}
+                  </button>
+                </div>
+              )}
+
               <form onSubmit={handleSubmit} className="space-y-1.5">
                 <label htmlFor="fundamentals-tutor-input" className="sr-only">
                   {locale === "es"
@@ -556,11 +718,55 @@ export function FundamentalsTutorDrawer({
                     maxLength={DEFAULT_TUTOR_LIMITS.maxUserMessageChars}
                     placeholder={
                       locale === "es"
-                        ? "Pregunta sobre este módulo..."
-                        : "Ask about this module..."
+                        ? "Pregunta o dicta una orden..."
+                        : "Ask or speak a command..."
                     }
                     className="min-w-0 flex-1 resize-none rounded-lg border border-border-subtle bg-bg-primary px-2.5 py-2 text-xs text-text-primary placeholder:text-text-secondary focus:border-accent"
                   />
+                  <button
+                    type="button"
+                    disabled={isLoading || !voice.supported}
+                    onClick={() =>
+                      voice.isListening ? voice.stop() : voice.start()
+                    }
+                    aria-label={
+                      !voice.supported
+                        ? locale === "es"
+                          ? "Micrófono no disponible en este navegador"
+                          : "Microphone not supported in this browser"
+                        : voice.isListening
+                          ? locale === "es"
+                            ? "Detener micrófono"
+                            : "Stop microphone"
+                          : locale === "es"
+                            ? "Hablar para dar una orden"
+                            : "Speak a command"
+                    }
+                    title={
+                      !voice.supported
+                        ? locale === "es"
+                          ? "Usa Chrome o Edge para dictado por voz"
+                          : "Use Chrome or Edge for voice input"
+                        : voice.isListening
+                          ? locale === "es"
+                            ? "Detener micrófono"
+                            : "Stop microphone"
+                          : locale === "es"
+                            ? "Dar orden por voz"
+                            : "Voice command"
+                    }
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                      voice.isListening
+                        ? "animate-pulse border-accent bg-accent text-accent-foreground"
+                        : "border-border-subtle bg-bg-elevated text-text-secondary hover:border-accent hover:text-accent"
+                    }`}
+                  >
+                    {voice.isListening ? (
+                      <MicOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Mic className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
                   <button
                     type="submit"
                     disabled={isLoading || !inputValue.trim()}
