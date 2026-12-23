@@ -7,9 +7,14 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Loader2,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useEffect } from "react";
+import { stopAllSpeech, useSpeechSynthesis } from "@/lib/ai/use-speech";
 import type { Locale, UniversalLesson } from "@/lib/contracts";
 import { HintsPanel } from "./HintsPanel";
 import { MarkdownContent } from "./MarkdownContent";
@@ -50,6 +55,26 @@ export function LessonPanel({
   previousLesson,
   nextLesson,
 }: LessonPanelProps) {
+  const tts = useSpeechSynthesis({ locale });
+  const lessonSpeechId = `lesson:${lesson.id}`;
+  const isLessonLoading = tts.loadingId === lessonSpeechId;
+  const isLessonSpeaking = tts.speakingId === lessonSpeechId;
+
+  useEffect(() => {
+    return () => {
+      stopAllSpeech();
+    };
+  }, [lesson.id]);
+
+  const handleToggleLessonSpeech = () => {
+    const fullText = [
+      `${lesson.title[locale]}. ${lesson.summary[locale]}`,
+      `${locale === "es" ? "Concepto clave." : "Key concept."}\n\n${lesson.explanation[locale]}`,
+      `${locale === "es" ? "Instrucciones del reto." : "Challenge instructions."}\n\n${lesson.instructions[locale]}`,
+    ].join("\n\n");
+    tts.toggleSpeak(lessonSpeechId, fullText);
+  };
+
   return (
     <article
       aria-label={locale === "es" ? "Contenido de la lección" : "Lesson content"}
@@ -79,12 +104,45 @@ export function LessonPanel({
             )}
           </div>
 
-          <h1 className="text-lg font-bold tracking-tight text-text-primary sm:text-xl">
-            {lesson.title[locale]}
-          </h1>
-          <p className="text-sm leading-relaxed text-text-secondary">
-            {lesson.summary[locale]}
-          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-lg font-bold tracking-tight text-text-primary sm:text-xl">
+                {lesson.title[locale]}
+              </h1>
+              <p className="text-sm leading-relaxed text-text-secondary">
+                {lesson.summary[locale]}
+              </p>
+            </div>
+            {tts.supported && (
+              <button
+                type="button"
+                onClick={handleToggleLessonSpeech}
+                aria-pressed={isLessonSpeaking || isLessonLoading}
+                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  isLessonSpeaking || isLessonLoading
+                    ? "border-accent bg-surface-accent-tint text-accent-text"
+                    : "border-border-subtle bg-bg-elevated text-text-primary hover:border-accent"
+                }`}
+              >
+                {isLessonLoading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                    <span>{locale === "es" ? "Cargando voz..." : "Loading voice..."}</span>
+                  </>
+                ) : isLessonSpeaking ? (
+                  <>
+                    <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{locale === "es" ? "Detener" : "Stop"}</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{locale === "es" ? "Escuchar lección" : "Listen to lesson"}</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Conceptual explanation */}

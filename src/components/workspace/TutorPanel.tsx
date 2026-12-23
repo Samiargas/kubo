@@ -689,7 +689,7 @@ export function TutorPanel({
                           type="button"
                           onClick={() => tts.toggleSpeak(msg.id, msg.content)}
                           aria-label={
-                            tts.speakingId === msg.id
+                            tts.speakingId === msg.id || tts.loadingId === msg.id
                               ? locale === "es"
                                 ? "Detener lectura"
                                 : "Stop reading"
@@ -699,19 +699,25 @@ export function TutorPanel({
                           }
                           className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium normal-case tracking-normal text-text-secondary transition-colors hover:bg-bg-elevated hover:text-accent"
                         >
-                          {tts.speakingId === msg.id ? (
+                          {tts.loadingId === msg.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          ) : tts.speakingId === msg.id ? (
                             <VolumeX className="h-3 w-3" aria-hidden="true" />
                           ) : (
                             <Volume2 className="h-3 w-3" aria-hidden="true" />
                           )}
                           <span>
-                            {tts.speakingId === msg.id
+                            {tts.loadingId === msg.id
                               ? locale === "es"
-                                ? "Detener"
-                                : "Stop"
-                              : locale === "es"
-                                ? "Escuchar"
-                                : "Listen"}
+                                ? "Cargando…"
+                                : "Loading…"
+                              : tts.speakingId === msg.id
+                                ? locale === "es"
+                                  ? "Detener"
+                                  : "Stop"
+                                : locale === "es"
+                                  ? "Escuchar"
+                                  : "Listen"}
                           </span>
                         </button>
                       )}

@@ -10,12 +10,15 @@ import {
   Download,
   Flame,
   Globe,
+  Loader2,
   Monitor,
   Moon,
   RotateCcw,
   Sun,
   Type,
   Upload,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -53,6 +56,16 @@ import {
   toLocalDateKey,
 } from "@/lib/storage";
 import { THEME_COLORS } from "@/lib/theme";
+import {
+  KUBO_VOICE_CATALOG,
+  useSpeechSynthesis,
+  useVoicePreferences,
+  VOICE_ACCENTS,
+  VOICE_RATES,
+  type VoiceAccent,
+  type VoiceGender,
+  type VoiceRate,
+} from "@/lib/ai/use-speech";
 
 interface ProgressSettingsViewProps {
   lessons: readonly UniversalLesson[];
@@ -103,6 +116,12 @@ export function ProgressSettingsView({
   } = useAppPreferences();
   const { syncVersion } = useAuthSync();
   const locale = preferences.locale;
+  const { voicePrefs, updateVoicePrefs } = useVoicePreferences();
+  const voicePreviewTts = useSpeechSynthesis({ locale });
+  const voicePreviewId = "kubo-settings-voice-preview";
+  const isPreviewLoading = voicePreviewTts.loadingId === voicePreviewId;
+  const isPreviewSpeaking = voicePreviewTts.speakingId === voicePreviewId;
+  const activeVoiceInfo = KUBO_VOICE_CATALOG[voicePrefs.accent];
 
   const [progressList, setProgressList] = useState<LessonProgress[]>([]);
   const [drafts, setDrafts] = useState<LessonDraft[]>([]);
@@ -856,6 +875,172 @@ export function ProgressSettingsView({
               >
                 <code>{`console.log("Hola Kubo");`}</code>
               </pre>
+            </div>
+          </div>
+
+          {/* AI Tutor Neural Voice */}
+          <div className="space-y-3 border-t border-border-subtle pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-text-primary">
+                  <Volume2 className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                  <span>
+                    {locale === "es"
+                      ? "Voz del tutor IA (Neural)"
+                      : "AI Tutor voice (Neural)"}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs text-text-secondary">
+                  {locale === "es"
+                    ? "Voz natural sin sonido robótico, con respaldo automático del navegador si estás sin conexión."
+                    : "Natural neural voice with automatic browser fallback when offline."}
+                </p>
+              </div>
+              {voicePreviewTts.supported && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const name =
+                      locale === "en"
+                        ? voicePrefs.gender === "male"
+                          ? "Guy"
+                          : "Jenny"
+                        : activeVoiceInfo[voicePrefs.gender];
+                    const sample =
+                      locale === "en"
+                        ? `Hi, I am ${name}, your Kubo AI tutor. This is how my voice sounds now.`
+                        : `Hola, soy ${name}, tu tutor en Kubo. Así suena mi voz ahora.`;
+                    voicePreviewTts.toggleSpeak(voicePreviewId, sample, voicePrefs);
+                  }}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-accent bg-accent-solid px-3 py-1.5 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-95"
+                >
+                  {isPreviewLoading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>{locale === "es" ? "Cargando…" : "Loading…"}</span>
+                    </>
+                  ) : isPreviewSpeaking ? (
+                    <>
+                      <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{locale === "es" ? "Parar" : "Stop"}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{locale === "es" ? "Probar voz" : "Test voice"}</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-text-secondary">
+                  {locale === "es" ? "Tipo de voz" : "Voice type"}
+                </span>
+                <div
+                  role="group"
+                  aria-label={
+                    locale === "es" ? "Seleccionar género de voz" : "Select voice gender"
+                  }
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {(["female", "male"] as VoiceGender[]).map((g) => {
+                    const active = voicePrefs.gender === g;
+                    const voiceName =
+                      locale === "en"
+                        ? g === "male"
+                          ? "Guy · US"
+                          : "Jenny · US"
+                        : `${activeVoiceInfo[g]} · ${activeVoiceInfo.label[locale]}`;
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => updateVoicePrefs({ gender: g })}
+                        className={`flex min-h-12 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors ${
+                          active
+                            ? "border-accent bg-accent-solid text-accent-foreground"
+                            : "border-border-subtle bg-bg-primary text-text-primary hover:border-accent"
+                        }`}
+                      >
+                        <span className="text-xs font-bold">
+                          {g === "female"
+                            ? locale === "es"
+                              ? "Femenina"
+                              : "Female"
+                            : locale === "es"
+                              ? "Masculina"
+                              : "Male"}
+                        </span>
+                        <span
+                          className={`text-[11px] ${
+                            active ? "text-accent-foreground/90" : "text-text-secondary"
+                          }`}
+                        >
+                          {voiceName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="kubo-voice-accent"
+                    className="block text-xs font-medium text-text-secondary"
+                  >
+                    {locale === "es" ? "Acento (Español)" : "Accent (Spanish)"}
+                  </label>
+                  <select
+                    id="kubo-voice-accent"
+                    value={voicePrefs.accent}
+                    onChange={(e) =>
+                      updateVoicePrefs({ accent: e.target.value as VoiceAccent })
+                    }
+                    className="min-h-12 w-full rounded-xl border border-border-subtle bg-bg-primary px-3 py-2 text-xs font-semibold text-text-primary"
+                  >
+                    {VOICE_ACCENTS.map((acc) => (
+                      <option key={acc} value={acc}>
+                        {KUBO_VOICE_CATALOG[acc].label[locale]} ({acc})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="kubo-voice-rate"
+                    className="block text-xs font-medium text-text-secondary"
+                  >
+                    {locale === "es" ? "Velocidad" : "Speed"}
+                  </label>
+                  <select
+                    id="kubo-voice-rate"
+                    value={voicePrefs.rate}
+                    onChange={(e) =>
+                      updateVoicePrefs({
+                        rate: Number(e.target.value) as VoiceRate,
+                      })
+                    }
+                    className="min-h-12 w-full rounded-xl border border-border-subtle bg-bg-primary px-3 py-2 text-xs font-semibold text-text-primary"
+                  >
+                    {VOICE_RATES.map((r) => (
+                      <option key={r} value={r}>
+                        {r === 1
+                          ? locale === "es"
+                            ? "1.0x (Normal)"
+                            : "1.0x (Normal)"
+                          : `${r}x`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
         </section>

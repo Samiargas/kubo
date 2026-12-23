@@ -564,7 +564,7 @@ export function FundamentalsTutorDrawer({
                             type="button"
                             onClick={() => tts.toggleSpeak(msg.id, msg.content)}
                             aria-label={
-                              tts.speakingId === msg.id
+                              tts.speakingId === msg.id || tts.loadingId === msg.id
                                 ? locale === "es"
                                   ? "Detener lectura"
                                   : "Stop reading"
@@ -574,7 +574,12 @@ export function FundamentalsTutorDrawer({
                             }
                             className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-text-secondary transition-colors hover:bg-bg-elevated hover:text-accent"
                           >
-                            {tts.speakingId === msg.id ? (
+                            {tts.loadingId === msg.id ? (
+                              <>
+                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                                <span>{locale === "es" ? "Cargando…" : "Loading…"}</span>
+                              </>
+                            ) : tts.speakingId === msg.id ? (
                               <>
                                 <VolumeX className="h-3 w-3" aria-hidden="true" />
                                 <span>{locale === "es" ? "Detener" : "Stop"}</span>

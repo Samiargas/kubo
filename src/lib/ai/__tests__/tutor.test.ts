@@ -7,6 +7,10 @@ import {
   TutorRequestSchema,
 } from "@/lib/contracts";
 import {
+  splitSpeechChunks,
+  stripMarkdownForSpeech,
+} from "../speech-utils";
+import {
   buildLocalSocraticFallback,
   buildSocraticPrompt,
   buildSocraticSystemPrompt,
@@ -595,6 +599,39 @@ describe("Server handler & fallback without API key", () => {
     const body = result.body as TutorResponse;
     assert.equal(body.quota?.remainingDaily, 19);
     assert.equal(body.quota?.dailyLimit, 20);
+  });
+});
+
+describe("Speech chunking for full-lesson TTS", () => {
+  it("preserves full lessons longer than 3400 chars and keeps paragraph boundaries", () => {
+    const longLesson = Array.from(
+      { length: 35 },
+      (_, idx) =>
+        `## Sección ${idx + 1}\n\nEste es el párrafo número ${idx + 1} con explicación completa para aprender paso a paso sin cortes.\n\n\`\`\`js\nconsole.log(${idx});\n\`\`\``,
+    ).join("\n\n");
+
+    const cleaned = stripMarkdownForSpeech(longLesson, "es");
+    assert.ok(cleaned.length > 4000);
+    assert.ok(cleaned.includes("Bloque de código omitido."));
+    assert.ok(cleaned.includes("párrafo número 35"));
+    assert.ok(cleaned.includes("\n\n"));
+  });
+
+  it("splits long text into ordered chunks <= maxChunkChars without dropping sentences", () => {
+    const text = Array.from(
+      { length: 20 },
+      (_, idx) =>
+        `Oración número ${idx + 1} explicando un concepto clave de programación con claridad.`,
+    ).join(" ");
+
+    const chunks = splitSpeechChunks(text, 220);
+    assert.ok(chunks.length >= 6);
+    for (const chunk of chunks) {
+      assert.ok(chunk.length > 0 && chunk.length <= 220);
+    }
+    const rejoined = chunks.join(" ");
+    assert.ok(rejoined.includes("Oración número 1 "));
+    assert.ok(rejoined.includes("Oración número 20 "));
   });
 });
 

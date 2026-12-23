@@ -14,6 +14,7 @@ import {
   Info,
   Laptop,
   Link2,
+  Loader2,
   MousePointerClick,
   Play,
   Search,
@@ -43,7 +44,7 @@ import {
   SURVIVAL_TECH_GLOSSARY,
 } from "@/content/fundamentals-guide";
 import type { Locale } from "@/lib/contracts";
-import { useSpeechSynthesis } from "@/lib/ai/use-speech";
+import { stopAllSpeech, useSpeechSynthesis } from "@/lib/ai/use-speech";
 import {
   getProgressRepository,
   listCompletedFundamentalsIds,
@@ -62,6 +63,36 @@ const COMPARE_LANGUAGES: readonly FundamentalsLanguage[] = [
   "javascript",
   "rust",
 ];
+
+function buildFundamentalsSpeechText(
+  mod: FundamentalsModule,
+  locale: Locale,
+): string {
+  const sections: string[] = [
+    `${mod.title[locale]}. ${mod.subtitle[locale]}`,
+    ...mod.plainExplanation[locale],
+    `${locale === "es" ? "Ideas clave." : "Key takeaways."} ${mod.keyTakeaways[locale].join(" ")}`,
+  ];
+
+  if (mod.anatomyTokens.length > 0) {
+    const tokenLines = mod.anatomyTokens.map((token) =>
+      locale === "es"
+        ? `${token.name.es}: ${token.purpose.es} Error común: ${token.commonMistake.es}`
+        : `${token.name.en}: ${token.purpose.en} Common mistake: ${token.commonMistake.en}`,
+    );
+    sections.push(
+      `${locale === "es" ? "Piezas clave." : "Key pieces."} ${tokenLines.join(" ")}`,
+    );
+  }
+
+  if (mod.quickCheck) {
+    sections.push(
+      `${locale === "es" ? "Comprobación rápida." : "Quick check."} ${mod.quickCheck.question[locale]}`,
+    );
+  }
+
+  return sections.join("\n\n");
+}
 
 function getLevelMeta(level: FundamentalsLevel, locale: Locale) {
   switch (level) {
@@ -299,6 +330,12 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
       active = false;
     };
   }, [validModuleIds, syncVersion]);
+
+  useEffect(() => {
+    return () => {
+      stopAllSpeech();
+    };
+  }, [activeModuleId]);
 
   const blockProgressStats = useMemo(() => {
     return FUNDAMENTALS_BLOCKS.map((block) => {
@@ -840,22 +877,36 @@ export function FundamentalsView({ modules }: FundamentalsViewProps) {
                         <button
                           type="button"
                           onClick={() => {
-                            const speechText = [
-                              activeModule.title[locale],
-                              activeModule.subtitle[locale],
-                              activeModule.summary[locale],
-                              ...activeModule.keyTakeaways[locale],
-                            ].join(". ");
+                            const speechText = buildFundamentalsSpeechText(
+                              activeModule,
+                              locale,
+                            );
                             tts.toggleSpeak(activeModule.id, speechText);
                           }}
-                          aria-pressed={tts.speakingId === activeModule.id}
+                          aria-pressed={
+                            tts.speakingId === activeModule.id ||
+                            tts.loadingId === activeModule.id
+                          }
                           className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors sm:w-auto sm:text-sm ${
-                            tts.speakingId === activeModule.id
-                              ? "border-accent bg-accent/15 text-accent-text"
+                            tts.speakingId === activeModule.id ||
+                            tts.loadingId === activeModule.id
+                              ? "border-accent bg-surface-accent-tint text-accent-text"
                               : "border-border-subtle bg-bg-elevated text-text-primary hover:border-accent"
                           }`}
                         >
-                          {tts.speakingId === activeModule.id ? (
+                          {tts.loadingId === activeModule.id ? (
+                            <>
+                              <Loader2
+                                className="h-4 w-4 shrink-0 animate-spin"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {locale === "es"
+                                  ? "Cargando voz..."
+                                  : "Loading voice..."}
+                              </span>
+                            </>
+                          ) : tts.speakingId === activeModule.id ? (
                             <>
                               <VolumeX className="h-4 w-4 shrink-0" aria-hidden="true" />
                               <span>{locale === "es" ? "Detener" : "Stop"}</span>

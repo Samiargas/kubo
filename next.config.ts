@@ -55,6 +55,7 @@ const contentSecurityPolicy = [
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   `connect-src ${connectSrcOrigins}`,
   "frame-ancestors 'none'",
@@ -80,6 +81,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  serverExternalPackages: ["node-edge-tts", "ws"],
   agentRules: false,
   experimental: {
     agentUpgrade: false,
