@@ -32,6 +32,11 @@ interface NavItem {
 
 export const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: { es: "Ruta", en: "Path" }, Icon: MapIcon },
+  {
+    href: "/fundamentals",
+    label: { es: "Fundamentos", en: "Fundamentals" },
+    Icon: BookOpen,
+  },
   { href: "/practice", label: { es: "Práctica", en: "Practice" }, Icon: Code2 },
   { href: "/explore", label: { es: "Explorar", en: "Explore" }, Icon: Compass },
   {
@@ -292,14 +297,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {/* Fixed mobile bottom navigation (4 routes, 360px safe) */}
+      {/* Fixed mobile bottom navigation (5 routes, 360px safe) */}
       <nav
         aria-label={
           locale === "es" ? "Navegación principal móvil" : "Mobile navigation"
         }
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur lg:hidden"
       >
-        <ul className="grid h-14 grid-cols-4">
+        <ul className="grid h-14 grid-cols-5">
           {MAIN_NAV_ITEMS.map(({ href, label, Icon }) => {
             const active = isNavItemActive(pathname, href);
             return (
@@ -307,7 +312,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex h-full w-full flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-colors ${
+                  className={`flex h-full w-full flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] leading-tight font-medium transition-colors ${
                     active
                       ? "font-semibold text-accent-text"
                       : "text-text-secondary hover:text-text-primary"
