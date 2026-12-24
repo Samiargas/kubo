@@ -309,6 +309,15 @@ export function useVoiceInput({
       return;
     }
 
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      setError(
+        locale === "en"
+          ? "Microphone requires a secure connection (HTTPS or localhost)."
+          : "El micrófono requiere una conexión segura (HTTPS o localhost).",
+      );
+      return;
+    }
+
     setError(null);
     setInterimText("");
     stopAllSpeech();
@@ -354,8 +363,20 @@ export function useVoiceInput({
       ) {
         setError(
           locale === "en"
-            ? "Microphone permission denied. Enable it in your browser."
-            : "Permiso de micrófono denegado. Habilítalo en el navegador.",
+            ? "Microphone permission denied. Allow microphone access in your browser site settings and reload."
+            : "Permiso de micrófono denegado. Permite el acceso al micrófono en la configuración del sitio en tu navegador y recarga.",
+        );
+      } else if (event.error === "audio-capture") {
+        setError(
+          locale === "en"
+            ? "No microphone was found or it is being used by another app."
+            : "No se detectó un micrófono o está siendo usado por otra aplicación.",
+        );
+      } else if (event.error === "network") {
+        setError(
+          locale === "en"
+            ? "Voice recognition needs an active internet connection."
+            : "El reconocimiento de voz requiere conexión a internet.",
         );
       } else if (event.error === "no-speech") {
         setError(
