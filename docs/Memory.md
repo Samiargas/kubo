@@ -157,3 +157,38 @@ La aplicación está conectada de extremo a extremo alrededor de las 4 rutas pri
 - `npx tsc --noEmit`: **exit 0** (sin errores en modo estricto).
 - `npm run lint`: **exit 0** (sin errores ni advertencias).
 - `npm run build`: **exit 0** (compilación Webpack + Serwist con `/sw.js`, 25 páginas estáticas incluyendo `/progress`, y rutas dinámicas `/api/execute`, `/api/tutor` y `/auth/callback`).
+
+---
+
+## Fase: Identidad Kubo, Seguridad Avanzada, Fundamentos (38 módulos), Voz/TTS y Alineación `.agents/` (Completada — 2026-12-24)
+
+### Evolución consolidada desde cuentas Supabase
+1. **Identidad de marca Kubo (`KuboLogo.tsx`, `public/kubo-logo.png`, `globals.css`, `theme.ts`, `manifest.ts`):**
+   - Adopción oficial de **Kubo — Código que encaja** con cubo 3D isométrico, favicon/iconos PWA actualizados y paleta verde-petróleo/menta de alto contraste WCAG AA/AAA (`#f5f9f6`/`#0f766e` en claro; `#0b1412`/`#2dd4bf` en oscuro).
+2. **Endurecimiento de seguridad y Migración 002 (`next.config.ts`, `supabase/migrations/002_tutor_usage_rpc.sql`, `/api/tutor`, `/api/execute`):**
+   - Cabeceras de seguridad completas (CSP estricta con `worker-src 'self' blob:` y `media-src 'self' blob:`, `X-Frame-Options: DENY`, HSTS, `Permissions-Policy: camera=(), microphone=(self), geolocation=()`).
+   - Migración `002_tutor_usage_rpc.sql`: revoca escrituras directas sobre `public.tutor_usage` y crea la función RPC atómica `public.consume_tutor_usage(...)` (`SECURITY DEFINER`, `SET search_path = ''`, `EXECUTE` solo para `authenticated`).
+   - `/api/execute` exige sesión autenticada cuando hay runner remoto + Supabase y aplica *rate limit* (`20 req/min`).
+3. **Expansión de Fundamentos a 38 módulos + glosario + laboratorio (`src/content/`, `FundamentalsInteractiveLab.tsx`):**
+   - Ampliado desde 12 hasta **38 módulos** ordenados (bloques 0 a 9: `fundamentals-beginner-modules.ts`, `fundamentals-guide.ts`, `fundamentals-block8-modules.ts`, `fundamentals-block9-modules.ts`) + glosario de **60 términos** (`fundamentals-glossary.ts`).
+   - Integrado acceso a **Fundamentos** también en la barra de navegación móvil (5 rutas).
+4. **Tutor IA en Fundamentos, puente Mi Agente y mejoras de cuenta (`FundamentalsTutorDrawer.tsx`, `agente-link.ts`, `AccountSyncCard.tsx`):**
+   - Cajón de Tutor IA socrático en `/fundamentals` y enlace profundo opcional hacia **Mi Agente** (`NEXT_PUBLIC_AGENTE_URL`).
+   - Recuperación y cambio de contraseña con Supabase y botón mostrar/ocultar contraseña en `AccountSyncCard.tsx`.
+5. **Voz (dictado y lectura en voz alta) y `/api/tts` endurecido (`use-speech.ts`, `speech-utils.ts`, `src/app/api/tts/route.ts`):**
+   - Micrófono para órdenes por voz (Web Speech API) y narración completa de lecciones y Fundamentos en bloques mediante `POST /api/tts` (`node-edge-tts`, validación mismo origen, Zod, *rate limit* `30/min` autenticado y `12/min` invitado).
+6. **Alineación con reglas `.agents/` (2026-12-24):**
+   - Incorporados los estándares ECC / AgentShield de `c:\proyectos\.agents\` en toda la documentación de `docs/` (`Agents.md`, `Rules.md`, `guardrails.md`, `constitution.md`, `Design.md`, `Frontend.md`, `Backend.md`, `API.md`, `SDD.md`, `MCP.md`, `Index.md`, `Memory.md`).
+   - Completados los 4 documentos previamente vacíos (`API.md`, `Design.md`, `MCP.md`, `SDD.md`) y actualizadas variables opcionales faltantes en `.env.example` (`CODELEARN_REMOTE_SANDBOX_TOKEN`, `NEXT_PUBLIC_AGENTE_URL`).
+
+### Decisiones que NO se deben cambiar o repetir
+- Mantener `--webpack` en `dev` y `build` mientras `@serwist/next` lo requiera con Next.js 16.
+- Mantener la app 100 % operativa en **Modo local** sin credenciales externas.
+- No exponer nunca `service_role` ni API keys del tutor/sandbox con prefijo `NEXT_PUBLIC_`, y mantener `microphone=(self)` en `Permissions-Policy` para los controles de voz.
+
+### Verificación actual
+- `npm run typecheck`: **exit 0** (sin errores, cero usos de `any`).
+- `npm run lint`: **exit 0** (sin errores ni advertencias).
+- `npm test`: **exit 0** (`88/88` pruebas aprobadas en `22` suites).
+- `npm run validate:content`: **exit 0** (`5/5` lecciones universales, `24/24` `testCases` JS, `38/38` módulos de Fundamentos, `60` términos de glosario).
+- `git status`: verificado limpio de `.env.local` y secretos.
